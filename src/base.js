@@ -1,0 +1,223 @@
+import { photoPage, readArchive, progress } from './archive.js'
+import { icon } from './icons.js'
+import { kitNames, missionName } from './campaign.js'
+
+const $ = (id) => document.getElementById(id)
+const missions = [
+  [
+    'city',
+    '01',
+    '霓虹之下',
+    '海港市　/　22:40',
+    '许记者在便利店外等你。对照证据，还原一段被剪接的会议录音。',
+    'harbor',
+  ],
+  [
+    'rail',
+    '02',
+    '午夜特快',
+    '南湾线　/　00:15',
+    '八节车厢，三处起点。赶在终点前核实身份，完成一份双签交接单。',
+    'night',
+  ],
+]
+export const avatar = (id) =>
+  '<div class="avatar ' + (id > 2 ? 'guest' : '') + '" style="--pos:' + (id % 3) * 50 + '%"></div>'
+const cast = [
+  ['青龙', '指挥官', '每天出发前会把全队的腕表校准到同一秒。在地铁广场，他能从报站声判断录音的时刻。'],
+  ['白狐', '情报员', '许记者多年的朋友。善于记住谈话中的细节，负责核对酒店口供和列车座位卡。'],
+  ['墨子', '工程师', '曾是一名铁路设备工程师。他总能从不起眼的票据、行李签里找到遗漏的记录。'],
+  ['许晴', '记者', '峰会驻场记者，接到林教授委托后带着黄伞前往便利店。她保留了会议的原始时间记录。'],
+  [
+    '林闻川',
+    '声学教授',
+    '主动提交可疑录音的专家。他希望带着原始文件登上午夜特快，让双方有机会了解真相。',
+  ],
+  ['陆遥', '列车长', '南湾线当值列车长。向乘务组提交交接单后，她将为原件签发第二份凭证。'],
+]
+export function setupBase({ store, start, resume, prefs, persist, help, audio }) {
+  const root = $('base')
+  let page = 'home',
+    active = 0
+  const intro = `<div class="baseCaption"><i class="stripes"></i> SHADOW OPERATIONS</div><h1 data-label="暗影行动">暗影行动</h1><div class="baseSub"><i></i>无形战线<i></i></div>`
+  const sub = (name, en, body) =>
+    `<div class="catalog"><button class="return" data-cmd="home">‹ <span>返回主菜单</span></button><div class="baseCaption"><i class="stripes"></i> ${en}</div><h2>${name}</h2>${body}</div>`
+  function render() {
+    const saved = store.read('resume') || store.read('auto') || store.read('manual')
+    const completed = store.read('records') || {}
+    root.querySelector('.baseFoot span').textContent = store.temporary ? '临时存档 · 仅本页' : 'V 2.0.0'
+    root.dataset.page = page
+    $('musicbtn').innerHTML = icon(prefs.sound ? 'audio' : 'muted')
+    let html = ''
+    if (page === 'home') {
+      let links = [
+        ['campaign', '开始战役', 'play'],
+        ['choose', '任务选择', 'layers'],
+        ['agents', '特工档案', 'team'],
+        ['archive', '情报档案', 'info'],
+        ['challenge', '挑战模式', 'focus'],
+        ['prefs', '游戏设置', 'settings'],
+      ]
+      if (saved) links.unshift(['resume', '继续行动', 'play'])
+      html = `<div class="baseNav">${intro}<nav aria-label="主菜单">${links.map(([k, title, g], i) => `<button data-cmd="${k}" id="home-${k}" class="${i ? '' : 'lead'}">${icon(g, 19)}<b>${title}</b>${k === 'resume' ? '<small>' + missionName(saved.s) + '</small>' : ''}<span>›</span></button>`).join('')}</nav></div>`
+    } else if (page === 'choose' || page === 'challenge') {
+      const hard = page === 'challenge'
+      html = sub(
+        hard ? '挑战模式' : '任务选择',
+        hard ? 'EXPERT MODE' : 'MISSION SELECT',
+        `<div class="missionTiles">${missions.map(([key, no, title, loc, desc]) => `<button data-cmd="${key}" id="start-${key}" class="tile ${key}"><div class="art"><span>MISSION　${no}</span></div><div class="copy"><small>${loc}</small><h3>${title}</h3><p>${desc}</p><div><b>${hard ? '挑战专家' : '进入行动'}　→</b><small>${completed[key + (hard ? 'X' : '')]?.best ? '路线 ' + progress(key, completed[key + (hard ? 'X' : '')]) + '　最佳 ' + completed[key + (hard ? 'X' : '')].best : '未完成'}</small></div></div></button>`).join('')}</div><div class="legacy">${hard ? '巡逻更快，暴露更容易。午夜特快的交接时限缩短至 3 分 30 秒。' : '<button data-cmd="classic" id="start-classic">首版回顾　/　霓虹之下 · 短流程　↗</button>'}</div>`,
+      )
+    } else if (page === 'agents') {
+      const bios = cast.slice(0, 3)
+      if (completed.city || completed.cityX) bios.push(...cast.slice(3, 5))
+      if (completed.rail || completed.railX) bios.push(cast[5])
+      const person = bios[active] || bios[0],
+        index = cast.indexOf(person)
+      html = sub(
+        '特工档案',
+        'PERSONNEL FILES',
+        `<div class="file"><div class="fileNav">${bios.map((a, i) => '<button class="' + (active === i ? 'on' : '') + '" data-cmd="bio' + i + '">' + avatar(cast.indexOf(a)) + '<b>' + a[0] + '</b></button>').join('')}</div><section>${avatar(index)}<small>档案 0${index + 1}　/　${person[1]}</small><h3>${person[0]}</h3><p>${person[2]}</p>${
+          index < 3
+            ? '<div class="badges">' +
+              kitNames(index)
+                .map((n) => '<b>' + n + '</b>')
+                .join('') +
+              '</div>'
+            : ''
+        }</section></div><p>完成任务可解锁联络人档案　·　${bios.length} / 6</p>`,
+      )
+    } else if (page === 'archive') {
+      html = sub('情报档案', 'EVIDENCE ROOM', readArchive(completed, active))
+    } else if (page === 'photo') {
+      html = sub('现场照片', 'FIELD PHOTOGRAPHS', photoPage(active))
+    } else if (page === 'prefs') {
+      html = sub(
+        '游戏设置',
+        'PREFERENCES',
+        `<div class="basePrefs"><label>配乐<input type="range" min="0" max="1" step=".01" data-pref="music" value="${prefs.music}"></label><label>环境与音效<input type="range" min="0" max="1" step=".01" data-pref="effect" value="${prefs.effect}"></label>${[
+          ['cones', '显示巡逻视野'],
+          ['rain', '雨滴效果'],
+        ]
+          .map(
+            ([k, n]) =>
+              '<label>' +
+              n +
+              '<input type="checkbox" data-pref="' +
+              k +
+              '" ' +
+              (prefs[k] ? 'checked' : '') +
+              '></label>',
+          )
+          .join('')}<button data-cmd="help">查看操作指南　↗</button></div>`,
+      )
+    } else
+      html = sub(
+        '制作人员',
+        'CREDITS',
+        '<div class="basePrefs"><h3>Shadow Operations Studio</h3><p>创意与监制　uukuguy</p><p>设计与开发　Codex</p><p>场景与肖像　OpenAI 图像生成</p><p>配乐与环境声　Sound</p><p>本作人物、组织和事件均为虚构。</p></div>',
+      )
+    $('pages').innerHTML = html
+    $('pages').scrollTop = 0
+  }
+  function show() {
+    root.hidden = false
+    $('game').inert = true
+    page = 'home'
+    active = 0
+    render()
+  }
+  function hide() {
+    root.hidden = true
+    $('game').inert = false
+  }
+  root.addEventListener('click', (e) => {
+    const key = e.target.closest('[data-cmd]')?.dataset.cmd
+    if (!key) return
+    audio.cue()
+    if (key === 'resume') {
+      hide()
+      resume()
+      return
+    }
+    if (['rail', 'city', 'campaign', 'classic'].includes(key)) {
+      hide()
+      start(key === 'campaign' ? 'city' : key, page === 'challenge')
+      return
+    }
+    if (key === 'help') {
+      help()
+      return
+    }
+    if (key === 'sound') {
+      prefs.sound = !prefs.sound
+      persist()
+    } else if (key === 'fullscreen') {
+      const task = document.fullscreenElement
+        ? document.exitFullscreen()
+        : document.documentElement.requestFullscreen?.()
+      task?.catch(() => ($('fullbtn').hidden = true))
+      return
+    } else if (key.startsWith('photo')) {
+      page = 'photo'
+      active = Number(key.slice(5))
+    } else if (key.startsWith('bio')) {
+      active = Number(key.slice(3))
+    } else {
+      page = key
+      active = 0
+    }
+    render()
+  })
+  if (!document.fullscreenEnabled) $('fullbtn').hidden = true
+  root.addEventListener('change', (e) => {
+    if (e.target.id === 'archiveList') {
+      active = +e.target.value
+      render()
+    }
+  })
+  root.addEventListener('input', (e) => {
+    const k = e.target.dataset.pref
+    if (!k) return
+    prefs[k] = e.target.type === 'checkbox' ? e.target.checked : +e.target.value
+    if (e.target.type === 'range') prefs.sound = true
+    persist()
+    $('musicbtn').innerHTML = icon(prefs.sound ? 'audio' : 'muted')
+  })
+  function keys(e) {
+    if (e.key === 'Escape') {
+      page = page === 'photo' ? 'archive' : 'home'
+      active = 0
+      render()
+    }
+    if (e.key === 'm') $('musicbtn').click()
+    if (page === 'home' && e.key === 'Enter' && !e.target.closest('button'))
+      $('pages').querySelector('.lead').click()
+  }
+  const canvas = $('glassRain'),
+    c = canvas.getContext('2d')
+  let prev = 0
+  function rain(now) {
+    requestAnimationFrame(rain)
+    if (root.hidden || now - prev < 40) return
+    prev = now
+    const width = innerWidth,
+      h = innerHeight
+    if (canvas.width !== width || canvas.height !== h) {
+      canvas.width = width
+      canvas.height = h
+    }
+    c.clearRect(0, 0, width, h)
+    if (!prefs.rain || page !== 'home') return
+    for (let i = 0; i < 154; i++) {
+      let x = width * (0.35 + ((i * 0.7411) % 1) * 0.65),
+        y = (i * 233 + now * (0.009 + (i % 6) * 0.008)) % (h * 1.04)
+      if ((x > 0.54 * width && x < 0.84 * width && y > h * 0.15) || y > h * 0.78) continue
+      let d = 8 + (i % 27)
+      c.fillStyle = 'rgba(157,213,233,' + (0.04 + (i % 5) * 0.029) + ')'
+      c.fillRect(x, y - d, 1, d)
+      c.fillRect(x - 1, y, 2, 3)
+    }
+  }
+  requestAnimationFrame(rain)
+  return { show, hide, keys }
+}

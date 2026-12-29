@@ -1,4 +1,5 @@
-// The two painted sets share the same coordinate system. Colliders are drawn at
+import { CAR, coach, railPatrols } from './rail.js'
+// The painted sets share the same coordinate system. Colliders are drawn at
 // pavement height. Extra silhouettes are used for the optional cutaway layer.
 export const W = 1586,
   H = 992
@@ -69,7 +70,7 @@ export const points = {
   van: { x: 467, y: 697, label: '接应车', time: 0.35 },
   boat: { x: 1466, y: 515, label: '备用快艇', time: 0.35 },
 }
-export const objectives = (s) =>
+const classicObjectives = (s) =>
   [['contact', 'clue'], ['hotel', 'clue'], ['piano', 'tape'], s.clue ? ['van', 'boat'] : ['van']][
     s.stage
   ].filter((k) => k !== 'clue' || !s.clue)
@@ -142,6 +143,22 @@ export const indoor = [
 // Screen-space polylines, walked back and forth. Negative timings are not used:
 // all mission timing is simulation time, including stops and turns.
 export function patrols(stage) {
+  if (stage >= 10) return railPatrols()
+  if (stage === 6)
+    return [
+      [198, 43, [394, 642, 396, 308, 541, 268, 601, 251]],
+      [184, 47, [1080, 273, 891, 252, 629, 251]],
+      [202, 41, [1210, 696, 1271, 541, 1315, 381]],
+      [161, 49, [537, 691, 988, 682, 1068, 671]],
+      [168, 37, [1112, 624, 1085, 405, 1060, 296]],
+    ]
+  if (atPlaza(stage))
+    return [
+      [194, 40, [441, 583, 400, 387, 613, 394]],
+      [205, 43, [948, 447, 746, 402, 524, 411]],
+      [231, 46, [1362, 736, 1198, 661, 1088, 479, 862, 420]],
+      [171, 34, [532, 769, 878, 763, 1050, 739]],
+    ]
   const street = [
     [159, 31, [330, 375, 561, 262, 737, 198]],
     [199, 35, [785, 342, 1002, 447, 1112, 497]],
@@ -154,7 +171,7 @@ export function patrols(stage) {
     street[4] = [117, 31, [1164, 290, 1120, 285, 1106, 298]]
     return [...street, [196, 42, [630, 775, 721, 665, 850, 602]], [180, 35, [1441, 531, 1310, 599]]]
   }
-  if (stage === 2)
+  if (atHotel(stage))
     return [
       [214, 42, [530, 570, 437, 420, 363, 315, 454, 298]],
       [237, 43, [704, 312, 827, 348, 1058, 392, 1192, 424]],
@@ -216,3 +233,214 @@ export const silhouettes = [
     [363, 174, 469, 113, 467, 154, 489, 164, 485, 213, 381, 237],
   ],
 ]
+
+export const station = [
+  [
+    0, 0, 1586, 0, 1586, 898, 1480, 804, 1441, 669, 1511, 577, 1393, 567, 1206, 573, 1152, 445, 1158,
+    323, 1494, 308, 1491, 210, 1053, 208, 1057, 337, 1001, 344, 1000, 311, 946, 312, 946, 338, 593, 338,
+    590, 315, 536, 316, 536, 347, 475, 347, 477, 319, 342, 318, 336, 336, 213, 336, 209, 312, 154, 312,
+    130, 371, 0, 404,
+  ],
+  [0, 284, 248, 425, 310, 528, 169, 584, 93, 581, 134, 652, 0, 899],
+  [176, 817, 206, 783, 303, 790, 292, 867, 184, 865],
+  [338, 748, 451, 719, 495, 800, 462, 824, 347, 825],
+  [470, 524, 561, 491, 593, 529, 529, 567, 473, 542],
+  [
+    570, 612, 639, 586, 633, 512, 760, 498, 964, 523, 987, 570, 967, 642, 1004, 662, 897, 720, 873, 671,
+    691, 670, 642, 688, 570, 639,
+  ],
+  [1017, 608, 1103, 600, 1122, 653, 1021, 665],
+  [1157, 784, 1288, 760, 1308, 848, 1170, 855],
+]
+export const roof = [
+  [
+    1586, 131, 1514, 131, 1491, 270, 1418, 262, 1401, 224, 1280, 233, 1292, 299, 1350, 301, 1363, 352,
+    1586, 360,
+  ],
+  [
+    0, 0, 0, 414, 301, 414, 331, 312, 376, 308, 365, 241, 317, 231, 316, 153, 450, 153, 453, 216, 653,
+    218, 658, 150, 768, 142, 769, 184, 836, 184, 836, 144, 941, 144, 946, 217, 1154, 219, 1157, 143,
+    1586, 143, 1586, 0,
+  ],
+  [52, 506, 362, 502, 359, 586, 64, 590],
+  [1182, 382, 1200, 342, 1244, 343, 1276, 375, 1233, 404],
+  [1371, 391, 1577, 393, 1576, 492, 1510, 496, 1504, 473, 1372, 472],
+  [0, 676, 259, 681, 238, 824, 0, 821],
+  [1330, 683, 1586, 681, 1586, 824, 1354, 817],
+  [413, 751, 611, 752, 611, 729, 678, 728, 658, 992, 578, 992, 582, 943, 465, 946, 466, 859, 418, 856],
+  [
+    922, 730, 974, 729, 980, 753, 1171, 749, 1181, 858, 1125, 862, 1131, 946, 1011, 946, 1014, 992, 939,
+    992,
+  ],
+  Array.from({ length: 32 }, (_, i) => [
+    793 + 255 * Math.cos((i * Math.PI) / 16),
+    451 + 174 * Math.sin((i * Math.PI) / 16),
+  ]).flat(),
+]
+export const roofStarts = [
+  [795, 837],
+  [719, 823],
+  [875, 817],
+]
+export const roofKeys = ['podium', 'editor', 'console']
+export const atHotel = (stage) => stage === 2 || stage === 5 || stage === 9
+export const atPlaza = (stage) => stage === 4 || stage === 8
+export const railStarts = [
+  [CAR * 3 + 718, 580],
+  [CAR + 241, 619],
+  [CAR * 5 + 287, 556],
+]
+export const plazaStarts = [
+  [784, 902],
+  [697, 872],
+  [879, 881],
+]
+export const rejoin = [
+  [336, 404],
+  [277, 440],
+  [374, 378],
+]
+export const routeNames = { hotel: '隐蔽穿行', concierge: '礼宾接待', service: '设备保障' }
+export const stationKeys = ['flower', 'ticket', 'bell']
+export const sequences = {
+  classic: [0, 1, 2, 3],
+  city: [0, 4, 1, 2, 5, 6, 3],
+  rail: [10, 11, 14, 12, 15, 13],
+}
+Object.assign(points, {
+  till: { x: 676, y: 532, label: '便利店小票', time: 1.5, who: 2 },
+  cabSlip: { x: 765, y: 615, label: '比对出租车票', time: 1.3, who: 1 },
+  stationLog: { x: 872, y: 354, label: '调取换班表', time: 1.8, who: 0 },
+  pressDesk: { x: 285, y: 595, label: '询问接待员', time: 2.1, who: 1 },
+  pressPass: { x: 1194, y: 329, label: '签领采访证', time: 2.2, who: 0 },
+  podium: { x: 800, y: 228, label: '采集原声', time: 1.5, who: 0 },
+  editor: { x: 296, y: 607, label: '请记者读稿', time: 1.7, who: 1 },
+  console: { x: 1422, y: 509, label: '校准调音台', time: 2.1, who: 2 },
+  camera: { x: 1177, y: 417, label: '调取全景画面', time: 2.6, side: true },
+  fountain: { x: 802, y: 658, label: '开启水幕', time: 1.4, side: true, prop: true },
+  flower: { x: 324, y: 522, label: '询问花店', time: 2.4, who: 1 },
+  ticket: { x: 286, y: 365, label: '核验票据', time: 2.5, who: 2 },
+  bell: { x: 1302, y: 605, label: '听报站声', time: 2, who: 0 },
+  coffee: { x: 499, y: 781, label: '咖啡车', time: 1.1, side: true, prop: true },
+  vendor: { x: 1420, y: 593, label: '售货机', time: 1.2, side: true, prop: true },
+  taxi: { x: 800, y: 576, label: '呼叫出租车', time: 1, prop: true, side: true },
+  phone: { x: 515, y: 564, label: '公用电话', time: 1, prop: true, side: true },
+  concierge: { x: 1089, y: 454, label: '礼宾通道', time: 2.4, who: 1 },
+  service: { x: 859, y: 400, label: '检修入口', time: 3, who: 2 },
+  elevator: { x: 1260, y: 354, label: '电梯铃', time: 1, prop: true, side: true },
+  logbook: { x: 355, y: 458, label: '核对签收单', time: 2.5, who: 0 },
+  interview: { x: 1288, y: 591, label: '访问值班员', time: 2.2, who: 1 },
+  projector: { x: 963, y: 738, label: '修复放映机', time: 2.7, who: 2 },
+  cabin: { ...coach(2, 786, 620), label: '比对座位卡', time: 1.8, who: 1 },
+  casefile: { ...coach(6, 935, 559), label: '核对行李签', time: 1.8, who: 2 },
+  witness: { ...coach(4, 624, 589), label: '会见林教授', time: 2.5, who: 0 },
+  bar: { ...coach(3, 834, 550), label: '核对餐券', time: 1.6, who: 1 },
+  fixture: { ...coach(6, 495, 555), label: '调校便携时钟', time: 2.5, who: 2 },
+  bulletin: { ...coach(2, 465, 626), label: '核对站务消息', time: 1.8, who: 1 },
+  window: { ...coach(4, 1294, 559), label: '比对窗外地标', time: 2, who: 0 },
+  passenger: { ...coach(5, 805, 518), label: '询问乘客', time: 1.6, side: true },
+  dispatch: { ...coach(7, 827, 580), label: '乘务核验', time: 2.2, who: 2 },
+  seal: { ...coach(1, 874, 565), label: '会议签章', time: 2.2, who: 1 },
+  meet4: { ...coach(4, 789, 574), label: '观景车会合', time: 2, paired: true, desk: 4 },
+  meet5: { ...coach(5, 440, 518), label: '客车会合', time: 2, paired: true, desk: 5 },
+  reserve: { ...coach(4, 1265, 569), label: '预约列车长', time: 2.4, who: 0, side: true },
+  terrace: { who: 0, ...coach(8, 1242, 567), label: '交接原件', time: 2.5 },
+})
+steps[4] = {
+  name: '广场校时',
+  area: '地铁广场',
+  hint: '在广场核对两个时间线索',
+  intro: '有人改过录音的时间戳。分派队员去花店、票机或地铁口，拿到两条线索就能还原时间。',
+}
+steps[5] = {
+  name: '辨明原声',
+  area: '酒店大堂',
+  hint: '找到可以验证录音的人或物',
+  intro: '两份录音只差一句话。查阅签收单、询问值班员或修复放映机，找到原始会议记录。',
+}
+steps[6] = {
+  name: '天台对时',
+  area: '屋顶花园',
+  hint: '三名队员同时留守校时点',
+  intro:
+    '单靠纸面证词还不够。请记者朗读当晚的稿子，复现录音背景里的喷泉回声。青龙留在讲台，白狐与记者对稿，墨子在调音台同步采集。',
+}
+steps[14] = {
+  name: '列车时刻表',
+  area: '午夜特快',
+  hint: '还原关键录音拍摄时的路段',
+  intro:
+    '昨晚登车后，教授拍了一段影像，手机时钟却有偏差。请墨子在 06 车校准时钟，再让白狐去 02 车查站务记录，或让青龙去 04 车比对地标。',
+}
+steps[7] = {
+  name: '红灯下的出租车',
+  area: '街区支线',
+  hint: '查收小票，趁红灯取车票',
+  intro: '墨子核实便利店的小票，白狐去出租车旁等候红灯。司机停车时才有空比对票据。两个人可以同时出发。',
+}
+steps[8] = {
+  name: '列车到站前',
+  area: '广场支线',
+  hint: '地铁进站时向站务员询问换班安排',
+  intro: '青龙要在高架列车进站时向站务员借阅交接记录。提前到达可以等待，随时注意巡逻员的视野。',
+}
+steps[9] = {
+  name: '记者席的空位',
+  area: '大堂支线',
+  hint: '在大堂补领采访证',
+  intro: '白狐到西侧询问接待员，青龙去东侧补领采访证。可以同时部署，先到的人会等候。',
+}
+steps[10] = {
+  name: '各自登车',
+  area: '午夜特快',
+  hint: '核对座位卡与行李签',
+  intro: '白狐在 02 车核对座位卡，墨子在 06 车比对行李签。两个人可以同时行动。',
+}
+steps[11] = {
+  name: '餐车暗号',
+  area: '午夜特快',
+  hint: '在餐车与观景车核实身份',
+  intro: '青龙去 04 车与林教授见面，另派一人在 03 车营业时核对餐券。05 车的乘客可以提供额外证词。',
+}
+steps[12] = {
+  name: '两端留印',
+  area: '午夜特快',
+  hint: '在两端取得交接凭证',
+  intro:
+    '白狐凭座位卡进入 01 车，墨子凭行李签进入 07 车。两处签章须在 25 秒内完成，过期的凭证需要重办。',
+}
+steps[15] = {
+  name: '流动签收台',
+  area: '午夜特快',
+  hint: '两名队员在同一车厢交换签章',
+  intro:
+    '白狐与墨子分别持有一份签章，两人须在我面前合并凭证。我在隧道和跨海大桥期间值守 04 车，其他时间在 05 车。青龙也可以提前预约我在 04 车等候。',
+}
+steps[13] = {
+  name: '抵站之前',
+  area: '午夜特快',
+  hint: '由青龙前往车尾交接原件',
+  intro: '让青龙到 08 车露台完成交接。若还有时间，先到 05 车补齐证词，可以揭开另一种结局。',
+}
+export function objectives(s) {
+  if (!s.mode || s.mode === 'classic') return classicObjectives(s)
+  const list = {
+    0: ['contact', 'clue', 'phone'],
+    4: ['flower', 'ticket', 'bell', 'coffee', 'vendor'],
+    1: ['hotel', 'concierge', 'service', 'clue', 'taxi', 'phone'],
+    2: ['piano', 'tape', 'elevator'],
+    5: ['logbook', 'interview', 'projector', 'elevator'],
+    7: ['till', 'cabSlip', 'phone', 'clue'],
+    8: ['stationLog', 'coffee', 'vendor'],
+    9: ['pressDesk', 'pressPass', 'elevator'],
+    6: ['podium', 'editor', 'console', 'camera', 'fountain'],
+    3: ['van', ...(s.clue ? ['boat'] : []), 'taxi'],
+    10: ['cabin', 'casefile'],
+    11: ['witness', 'bar', 'passenger'],
+    14: ['fixture', 'bulletin', 'window', 'passenger'],
+    12: ['seal', 'dispatch', 'passenger'],
+    15: ['meet4', 'meet5', 'reserve', 'passenger'],
+    13: ['terrace', 'passenger'],
+  }[s.stage]
+  return list.filter((k) => !s.found[k] && !(s.clue && k === 'clue'))
+}

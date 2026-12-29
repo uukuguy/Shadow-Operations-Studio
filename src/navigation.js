@@ -1,4 +1,5 @@
-import { W, H, outdoor, indoor } from './level.js'
+import { trainNav } from './rail.js'
+import { W, H, outdoor, indoor, station, roof, atHotel, atPlaza } from './level.js'
 export const distance = (a, b) => Math.hypot(b.x - a.x, b.y - a.y)
 export const clamp = (x, a, b) => Math.min(b, Math.max(a, x))
 export const vertices = (a) =>
@@ -161,6 +162,7 @@ export class Navigation {
 }
 const cache = []
 export function nav(stage) {
-  const i = +(stage === 2)
-  return (cache[i] ??= new Navigation(i ? indoor : outdoor))
+  if (stage >= 10) return trainNav
+  const i = stage === 6 ? 3 : atPlaza(stage) ? 2 : +atHotel(stage)
+  return (cache[i] ??= new Navigation(i === 3 ? roof : i === 2 ? station : i ? indoor : outdoor))
 }

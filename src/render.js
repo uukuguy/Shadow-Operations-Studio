@@ -1,7 +1,19 @@
-import { silhouettes, W, H, points, operatives, objectives } from './level.js'
+import { trainScene, animateCity, inhabitants, foreground, clipForeground } from './scenery.js'
+import { CAR, carOf, LENGTH, railClock, receivingDesk } from './rail.js'
+import {
+  atHotel,
+  atPlaza,
+  roofKeys,
+  silhouettes,
+  W,
+  H,
+  points,
+  operatives,
+  objectives,
+} from './level.js'
 import { coneAngle, DT } from './simulation.js'
 import { nav, clamp, distance } from './navigation.js'
-import { actor, glow, oval, line, crowd } from './actors.js'
+import { character, actor, glow, oval, line, crowd } from './actors.js'
 
 const gold = '#ffce65',
   red = '#ff564b'
@@ -88,7 +100,7 @@ function ring(c, p, col, active, t, scale) {
 }
 function teamLabel(c, a, u, selected, col) {
   c.save()
-  c.translate(a.x, a.y - 57 * u)
+  c.translate(a.x, a.y - 64 * u)
   c.scale(u, u)
   if (a.risk > 0) {
     const width = 38
@@ -133,19 +145,24 @@ export class View {
     this.update()
   }
   update() {
-    this.k = Math.max(this.width / W, this.height / H) * this.z
+    this.k = Math.max(this.width / W, this.height / (this.train ? 1350 : H)) * this.z
     const rx = this.width / (2 * this.k),
       ry = this.height / (2 * this.k)
-    this.x = clamp(this.x, rx, W - rx)
-    this.y = clamp(this.y, ry, H - ry)
+    this.x = clamp(this.x, rx, (this.train ? LENGTH : W) - rx)
+    this.y = ry > H / 2 ? H / 2 : clamp(this.y, ry, H - ry)
     this.left = this.x - rx
     this.top = this.y - ry
   }
   home(stage) {
+    this.train = stage >= 10
     this.z = 1
     this.target = null
-    this.x = this.width / this.height < 0.9 ? [514, 1117, 789, 1270][stage] : W / 2
-    this.y = stage === 2 ? Math.max(546, 924 - this.height / (this.k * 2)) : H / 2
+    this.x = this.train
+      ? CAR * 3.5
+      : this.width / this.height < 0.9
+        ? [514, 1117, 789, 1270, 793, 793, 793, 513, 793, 793][stage]
+        : W / 2
+    this.y = atHotel(stage) ? Math.max(546, 924 - this.height / (this.k * 2)) : H / 2
     this.update()
   }
   toWorld(x, y) {
@@ -165,7 +182,7 @@ export class View {
     this.update()
   }
   focus(p, zoom = false) {
-    this.target = { x: p.x, y: p.y - 30, z: zoom ? Math.max(this.z, 1.45) : this.z }
+    this.target = { x: p.x, y: this.train ? 496 : p.y - 30, z: zoom ? Math.max(this.z, 1.45) : this.z }
   }
   paint(s, ui, dt) {
     if (this.target) {
@@ -186,40 +203,61 @@ export class View {
     }
     const { c, k, ratio } = this,
       t = s.tick * DT,
-      hotel = s.stage === 2,
+      hotel = atHotel(s.stage),
+      plaza = atPlaza(s.stage),
+      roof = s.stage === 6,
+      train = s.mode === 'rail',
       map = nav(s.stage)
-    const u = clamp(1 / k, 0.86, 1.7) * (hotel ? 1.16 : 1)
+    const u = train
+      ? clamp(1.8 / k, 1.65, 2.38)
+      : clamp(1 / k, 0.86, 1.7) * (hotel || plaza || roof ? 1.16 : 1)
     this.u = u
     c.setTransform(k * ratio, 0, 0, k * ratio, -k * ratio * this.left, -k * ratio * this.top)
-    c.drawImage(this.images[+hotel], 0, 0, W, H)
-    c.fillStyle = hotel ? '#07102321' : '#01102230'
-    c.fillRect(0, 0, W, H)
-    c.save()
-    c.globalCompositeOperation = 'lighter'
-    const lights = hotel
-      ? [
-          [594, 285, 125, '#ffb52d'],
-          [996, 249, 235, '#ff922a'],
-          [812, 410, 112, '#ffb22a'],
-        ]
-      : [
-          [598, 423, 145, '#ff240d'],
-          [1334, 262, 177, '#ff9124'],
-          [79, 345, 125, '#0ad1ee'],
-          [769, 589, 112, '#ff0523'],
-          [173, 188, 132, '#ff2915'],
-          [948, 748, 150, '#26a4ed'],
-          [256, 797, 135, '#ff1212'],
-          [1416, 735, 95, '#fd3211'],
-        ]
-    for (let [x, y, r, col] of lights) {
-      c.globalAlpha = 0.16 + 0.045 * Math.sin(t * 4 + x) + 0.035 * Math.cos(t * 1.7 + y)
-      glow(c, x, y, r, col)
+    if (train) trainScene(this, s, t)
+    else {
+      c.drawImage(this.images[roof ? 16 : plaza ? 2 : +hotel], 0, 0, W, H)
+      c.fillStyle = hotel ? '#07102321' : '#01102230'
+      c.fillRect(0, 0, W, H)
+      c.save()
+      c.globalCompositeOperation = 'lighter'
+      const lights = roof
+        ? [
+            [794, 445, 278, '#00ccd1'],
+            [211, 348, 227, '#ffb357'],
+            [1461, 417, 172, '#fe9435'],
+          ]
+        : plaza
+          ? [
+              [202, 447, 152, '#fa3321'],
+              [1476, 564, 140, '#2b92fc'],
+              [782, 559, 96, '#efbc59'],
+            ]
+          : hotel
+            ? [
+                [594, 285, 125, '#ffb52d'],
+                [996, 249, 235, '#ff922a'],
+                [812, 410, 112, '#ffb22a'],
+              ]
+            : [
+                [598, 423, 145, '#ff240d'],
+                [1334, 262, 177, '#ff9124'],
+                [79, 345, 125, '#0ad1ee'],
+                [769, 589, 112, '#ff0523'],
+                [173, 188, 132, '#ff2915'],
+                [948, 748, 150, '#26a4ed'],
+                [256, 797, 135, '#ff1212'],
+                [1416, 735, 95, '#fd3211'],
+              ]
+      for (let [x, y, r, col] of lights) {
+        c.globalAlpha = 0.16 + 0.045 * Math.sin(t * 4 + x) + 0.035 * Math.cos(t * 1.7 + y)
+        glow(c, x, y, r, col)
+      }
+      c.restore()
+      if (s.mode === 'city') animateCity(c, s, t)
     }
-    c.restore()
     if (ui.intel) {
       c.fillStyle = '#011e31ad'
-      c.fillRect(0, 0, W, H)
+      c.fillRect(0, 0, train ? LENGTH : W, H)
       for (let poly of map.polys) {
         path(c, poly)
         c.closePath()
@@ -231,7 +269,9 @@ export class View {
       }
     }
     c.save()
-    if (!ui.intel) {
+    const front = ui.intel ? [] : foreground(s)
+    clipForeground(c, front)
+    if (!ui.intel && !train && !plaza && !roof) {
       c.beginPath()
       c.rect(0, 0, W, H)
       for (const poly of silhouettes[+hotel]) {
@@ -242,13 +282,14 @@ export class View {
       c.clip('evenodd')
     }
     for (let g of s.guards) {
-      if (ui.intel || g === ui.hoverGuard) {
+      if (g.x < this.left - g.range || g.x > this.left + this.width / k + g.range) continue
+      if (ui.intel || s.team[0].boosts[2] || g === ui.hoverGuard) {
         c.setLineDash([5, 7])
         stroke(c, g.route, '#ff967aee', 2 / k)
         c.setLineDash([])
         for (let p of g.route) oval(c, p.x, p.y, 4 / k, 4 / k, red)
       }
-      if (ui.cones || ui.intel || g === ui.hoverGuard || g.concern) cone(c, g, map, k)
+      if (g.range && (ui.cones || ui.intel || g === ui.hoverGuard || g.concern)) cone(c, g, map, k)
     }
     c.restore()
     if (ui.aim && ui.pointer) {
@@ -267,13 +308,15 @@ export class View {
         oval(c, s.lure.x, s.lure.y, r, r * 0.56, null, gold + 'bb', 2 / k)
       }
     }
-    const people = hotel ? [] : crowd(t)
-    if (!s.stage) people.push({ x: 678, y: 524, umbrella: '#ffd055', face: 1.95, stride: 0 })
+    if (s.shield) oval(c, s.shield.x, s.shield.y, 135, 135, '#57fff41c', '#6ff3df', 2 / k)
+    if (s.team[1].boosts[1]) oval(c, s.team[1].x, s.team[1].y, 260, 260, '#fba9ce14', '#fba9ce', 1 / k)
+    const people = s.mode === 'classic' ? (hotel ? [] : crowd(t)) : inhabitants(s, t)
+    if (!s.stage) people.push({ x: 684, y: 524, cast: 5, umbrella: '#ffd055', face: 1.95, stride: 0 })
     for (let key of objectives(s)) {
       let p = points[key],
         color = p.side ? '#a1cfff' : gold
       ring(c, p, color, false, t, u)
-      if (p.side || key === 'tape') {
+      if (key === 'clue' || key === 'tape') {
         c.fillStyle = '#202732'
         c.fillRect(p.x - 12, p.y - 15, 24, 14)
         c.strokeStyle = color
@@ -294,23 +337,63 @@ export class View {
         c.setLineDash([])
         for (let o of a.orders) oval(c, o.dest.x, o.dest.y, 7 * u, 4 * u, col + '44', col, 1.6 / k)
       }
-      ring(c, a, col, ui.id === a.id || ui.all, t, u)
+      ring(c, a, col, ui.selected.includes(a.id), t, u)
       if (a.active) oval(c, a.x, a.y, 33 * u, 17 * u, null, col + 'a8', 1.5)
     }
+    if (roof)
+      for (const key of roofKeys) {
+        const p = points[key]
+        if (s.found[key]) {
+          oval(c, p.x, p.y, 37 * u, 19 * u, '#6bffe21c', '#77ffe3', 2 / k)
+          text(
+            c,
+            p.x,
+            p.y + 34 * u,
+            s.sync ? '同步中 ' + Math.ceil(3 - s.sync) : '已就位',
+            14 * u,
+            '#abffec',
+            'sans-serif',
+          )
+        }
+      }
     const group = [...people, ...s.guards, ...s.team.filter((a) => !a.gone)].sort((a, b) => a.y - b.y)
     for (let a of group) {
-      if (!a.guard && !a.umbrella) {
+      if (a.x < this.left - 75 || a.x > this.left + this.width / k + 75) continue
+      if (s.mode !== 'classic') {
+        const size = a.guard ? u * 0.94 : a.civilian || a.umbrella ? u * 0.91 : u
+        if (front.length) {
+          c.save()
+          if (!a.civilian && !a.umbrella) {
+            c.globalAlpha = 0.25
+            character(c, a, t, size, s, this.images)
+            c.globalAlpha = 1
+          }
+          clipForeground(c, front, a)
+        }
+        character(c, a, t, size, s, this.images)
+        if (front.length) c.restore()
+      } else if (!a.guard && !a.umbrella && !a.civilian) {
         c.save()
         c.shadowColor = operatives[a.id].color + '5a'
         c.shadowBlur = 2
         actor(c, a, t, u, !!s.team[0].active)
         c.restore()
-      } else actor(c, a, t, a.guard ? u * 0.94 : a.umbrella === '#ffd055' ? u : 0.78, false)
+      } else
+        actor(
+          c,
+          a,
+          t,
+          a.guard ? u * 0.94 : a.civilian ? u * 0.88 : a.umbrella === '#ffd055' ? u : 0.78,
+          false,
+        )
     }
     for (let g of s.guards) {
       const x = g.x,
-        y = g.y - 54 * u
-      if (g.concern || g.investigate) {
+        y = g.y - 61 * u
+      if (g.chat || g.handover) {
+        oval(c, x, y, 13 * u, 9 * u, '#09262c', '#87dded', 1.5 * u)
+        text(c, x, y - 2 * u, '···', 12 * u, '#b5feff')
+      } else if (g.concern || g.investigate || g.search) {
         oval(c, x, y - 7 * u, 10 * u, 10 * u, '#180f11', g.concern ? red : gold, 2 * u)
         text(c, x, y - 7 * u, g.concern ? '!' : '?', 15 * u, g.concern ? red : gold)
       } else down(c, x, y, 7 * u, red)
@@ -324,7 +407,7 @@ export class View {
       if (badge.x !== a.x)
         line(c, [badge.x, a.y - 55 * u], [a.x, a.y - 44 * u], u, operatives[a.id].color)
       placed.push(badge)
-      teamLabel(c, badge, u, ui.id === a.id || ui.all, operatives[a.id].color)
+      teamLabel(c, badge, u, ui.selected.includes(a.id), operatives[a.id].color)
       const o = a.orders[0]
       if (o?.key && !o.path.length) {
         const f = o.work / points[o.key].time
@@ -333,18 +416,55 @@ export class View {
         c.strokeStyle = gold
         c.lineWidth = 3 * u
         c.stroke()
+        if (points[o.key].paired && !o.work)
+          text(
+            c,
+            a.x,
+            a.y + 26 * u,
+            receivingDesk(s).coach !== points[o.key].desk ? '等候列车长' : '等候同伴',
+            13 * u,
+            gold,
+            'sans-serif',
+          )
+        if (o.key === 'bar' && !railClock(s).dining)
+          text(c, a.x, a.y + 26 * u, '等候营业', 13 * u, gold, 'sans-serif')
+        if (['stationLog', 'pressPass', 'cabSlip'].includes(o.key) && !o.work)
+          text(
+            c,
+            a.x,
+            a.y + 26 * u,
+            {
+              stationLog: '等候进站',
+              pressPass: '等候登记',
+              cabSlip: s.found.till ? '等候红灯' : '等候小票',
+            }[o.key],
+            14 * u,
+            gold,
+            'sans-serif',
+          )
+        if (o.key === 'bell' && (s.stageTick / 30) % 16 < 7)
+          text(c, a.x, a.y + 26 * u, '等候报站', 13 * u, gold, 'sans-serif')
         if (o.key === 'tape' && !s.window)
           text(c, a.x, a.y + 26 * u, '等待机关', 13 * u, gold, 'sans-serif')
       }
     }
-    if (!hotel && ui.rain) this.rain(t)
+    if (!hotel && !train && ui.rain) this.rain(t, s)
+    if (ui.box) {
+      const { x, y, w, h } = ui.box
+      c.setTransform(ratio, 0, 0, ratio, 0, 0)
+      c.fillStyle = '#54f4dc22'
+      c.fillRect(x, y, w, h)
+      c.strokeStyle = '#54f4dc'
+      c.lineWidth = 1
+      c.strokeRect(x, y, w, h)
+    }
     this.radar(s)
   }
-  rain(t) {
+  rain(t, s) {
     const c = this.c
     c.save()
     c.beginPath()
-    for (let i = 1; i < 620; i++) {
+    for (let i = 1; i < (s.mode === 'city' ? 455 + 260 * Math.cos(t * 0.25) : 620); i++) {
       let v = 450 + ((i * 19) % 330),
         y = ((i * 631.347 + t * v) % (H + 40)) - 25,
         x = (W * 8 + i * 351.242 - ((t * v * 0.24) % W)) % W
@@ -358,7 +478,7 @@ export class View {
       const f = (t * 1.6 + i * 0.34) % 1,
         x = (i * 129.357 + Math.floor(t * 1.6 + i * 0.34) * 99) % W,
         y = 279 + ((i * 261.33) % 677)
-      if (nav(0).free({ x, y })) {
+      if (nav(s.stage).free({ x, y })) {
         c.globalAlpha = (1 - f) * 0.4
         oval(c, x, y, f * 8, f * 3, null, '#b4dcff', 1)
       }
@@ -367,6 +487,32 @@ export class View {
   }
   radar(s) {
     const c = this.mini
+    if (s.mode === 'rail') {
+      c.setTransform(1, 0, 0, 1, 0, 0)
+      c.fillStyle = '#0c1b21'
+      c.fillRect(0, 0, 396, 248)
+      for (let i = 0; i < 8; i++) {
+        const x = i * 49 + 4
+        c.fillStyle = carOf(this.x) === i ? '#247775' : '#283e48'
+        c.fillRect(x, 65, 45, 107)
+        text(c, x + 22, 118, '' + (i + 1), 22, '#cae1de')
+      }
+      for (let a of s.team) oval(c, 6 + (a.x / LENGTH) * 382, 150, 8, 8, operatives[a.id].color)
+      for (let k of objectives(s))
+        oval(c, 6 + (points[k].x / LENGTH) * 382, 82, 7, 7, points[k].side ? '#a1cfff' : gold)
+      const clock = railClock(s)
+      text(c, 198, 31, clock.label + '  ·  ' + clock.next + 's', 21, '#ecfaff', 'sans-serif')
+      text(
+        c,
+        198,
+        211,
+        clock.dining ? '餐车营业中' : '餐车将于 ' + clock.mealChange + 's 后营业',
+        21,
+        '#acc5d2',
+        'sans-serif',
+      )
+      return
+    }
     c.setTransform(396 / W, 0, 0, 248 / H, 0, 0)
     c.fillStyle = '#304655'
     c.fillRect(0, 0, W, H)

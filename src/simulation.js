@@ -1,4 +1,21 @@
-import { operatives, points, objectives, patrols, starts } from './level.js'
+import { districts, unlocked } from './district.js'
+import { proofFor, caseFile } from './cases.js'
+import { advanced, allowedCar } from './campaign.js'
+import { railClock, carOf, receivingDesk } from './rail.js'
+import {
+  operatives,
+  points,
+  objectives,
+  patrols,
+  starts,
+  stationKeys,
+  sequences,
+  railStarts,
+  plazaStarts,
+  rejoin,
+  roofStarts,
+  roofKeys,
+} from './level.js'
 import { distance, clamp, vertices, nav } from './navigation.js'
 
 export const DT = 1 / 30
@@ -22,21 +39,29 @@ function walk(a, p, speed) {
   }
   return n >= d
 }
-function makeGuards(stage) {
+function makeGuards(stage, edition = 0) {
   return patrols(stage).map(([range, speed, coords], i) => {
-    let route = vertices(coords)
+    const route = vertices(coords)
+    // Repeat play changes the roster, not the geometry. Each officer travels
+    // the same checked segments from one of their two existing endpoints.
+    const rotation = edition ? (edition * 7 + stage * 3 + i * 5) % 13 : 0
+    if (rotation >= 9) route.reverse()
 
     return {
       ...route[0],
       guard: true,
       range,
+      baseRange: range,
+      chat: 0,
+      search: 0,
+      index: i,
       speed,
       route,
       next: 1,
       dir: 1,
       face: direction(route[0], route[1]),
       stride: 0,
-      wait: i * 0.54,
+      wait: i * 0.54 + (rotation % 4) * 0.85,
       investigate: 0,
       detour: [],
       returnTo: null,
@@ -44,9 +69,26 @@ function makeGuards(stage) {
     }
   })
 }
-function deploy(stage) {
-  return starts[Math.max(0, stage - 1)].map(([x, y], i) => ({
+function deploy(stage, mode) {
+  const start =
+    stage >= 10
+      ? railStarts
+      : stage === 6
+        ? roofStarts
+        : [4, 8].includes(stage)
+          ? plazaStarts
+          : [5, 9].includes(stage)
+            ? starts[1]
+            : stage === 7
+              ? starts[0]
+              : mode === 'city' && stage === 1
+                ? rejoin
+                : starts[Math.max(0, stage - 1)]
+  return start.map(([x, y], i) => ({
+    cover: mode === 'classic' ? null : { x, y },
     id: i,
+    boosts: [0, 0, 0],
+    cool: [0, 0, 0],
     x,
     y,
     face: stage === 3 ? 2.3 : -0.58,
@@ -60,14 +102,27 @@ function deploy(stage) {
     seen: false,
   }))
 }
-export function initial(hard = false) {
+export function initial(hard = false, mode = 'classic', edition = 0) {
+  const stage = mode === 'rail' ? 10 : 0
   return {
-    stage: 0,
+    stage,
+    mode,
+    edition,
+    returns: {},
+    returnTo: null,
+    found: {},
+    sync: 0,
+    spray: 0,
+    reservation: 0,
+    receipts: [],
+    errors: 0,
+    puzzle: null,
+    sealTime: 0,
     hard,
     tick: 0,
     stageTick: 0,
-    team: deploy(0),
-    guards: makeGuards(0),
+    team: deploy(stage, mode),
+    guards: makeGuards(stage, mode === 'classic' ? 0 : edition),
     clue: false,
     window: 0,
     alarms: 0,
@@ -78,13 +133,62 @@ export function initial(hard = false) {
     exit: null,
   }
 }
+// Save only this district's live scene. Evidence and elapsed game time
+// are shared across the mission. No nested snapshot or pending event is copied.
+const sceneKeys = [
+  'stage',
+  'stageTick',
+  'team',
+  'guards',
+  'shield',
+  'lure',
+  'spray',
+  'sync',
+  'operator',
+  'window',
+]
+export function travel(s, destination, plans = {}) {
+  if (s.mode !== 'city' || s.end || s.puzzle || s.team.some((a) => a.gone) || s.stage === destination)
+    return null
+  const main = s.returnTo?.stage ?? s.stage
+  const d = districts.find((d) => d.side === destination)
+  if (destination !== main && (!d || d.side == null || !unlocked(s, d))) return null
+  const departing = Object.fromEntries(sceneKeys.map((key) => [key, s[key]]))
+  departing.plans = structuredClone(plans)
+  if (s.returnTo) s.returns[s.stage] = departing
+  else s.returnTo = departing
+  const arrived =
+    destination === main
+      ? s.returnTo
+      : (s.returns[destination] ?? {
+          stage: destination,
+          stageTick: 0,
+          team: deploy(destination, 'city'),
+          guards: makeGuards(destination, s.edition),
+          shield: null,
+          lure: null,
+          spray: 0,
+          sync: 0,
+          window: 0,
+          operator: null,
+        })
+  for (const key of sceneKeys) s[key] = arrived[key]
+  if (destination === main) s.returnTo = null
+  else delete s.returns[destination]
+  return arrived.plans ?? {}
+}
 export function order(s, id, p, key = null, append = false) {
   const a = s.team[id]
   if (a.gone || s.end || (key && !objectives(s).includes(key))) return false
+  if (s.puzzle || (key && points[key].who != null && points[key].who !== id)) return false
   const map = nav(s.stage)
   const start = append && a.orders.length ? a.orders.at(-1).dest : a
   const dest = key ? where(points[key]) : map.nearest(p)
-  const path = dest && map.path(start, dest)
+  if (key && points[key].paired) {
+    if (id === 0) return false
+    dest.x += id === 1 ? -52 : 52
+  }
+  const path = dest && allowedCar(s, id, dest.x) && map.path(start, dest)
   if (!path || (append && a.orders.length >= 10)) return false
   if (!append) a.orders = []
   a.orders.push({ dest, path, key, work: 0 })
@@ -92,11 +196,12 @@ export function order(s, id, p, key = null, append = false) {
 }
 export function cast(s, id, target) {
   let a = s.team[id]
-  if (s.end || a.cd > 0 || a.gone) return false
+  if (s.end || s.puzzle || a.cd > 0 || a.gone) return false
   const skill = operatives[id]
   if (id === 2) {
     const p = target && nav(s.stage).nearest(target)
     if (!p) return false
+    if (s.mode === 'rail' && carOf(a.x) !== carOf(p.x)) return false
     s.lure = p
     for (let g of s.guards) {
       if (distance(g, p) > 260) continue
@@ -115,8 +220,61 @@ export function cast(s, id, target) {
   s.events.push({ type: 'skill', id })
   return true
 }
+export function boost(s, id, slot) {
+  const a = s.team[id]
+  if (!a || s.end || s.puzzle || a.gone || a.cool[slot] > 0 || !advanced[id][slot]) return false
+  const [name, , seconds, cd] = advanced[id][slot]
+  if (id === 0 && slot === 1)
+    for (let b of s.team) {
+      b.risk *= 0.4
+    }
+  if (id === 1 && slot === 0) {
+    let g = s.guards
+      .filter((g) => distance(a, g) < 330 && nav(s.stage).clear(a, g, false))
+      .sort((u, v) => distance(a, u) - distance(a, v))[0]
+    if (!g) return false
+    g.chat = seconds
+    g.concern = 0
+    g.look = where(a)
+  }
+  if (id === 2 && slot === 0) s.shield = where(a)
+  if (id === 2 && slot === 1) for (let b of s.team) b.cd = Math.max(0, b.cd - 12)
+  a.boosts[slot] = seconds
+  a.cool[slot] = cd
+  s.skills++
+  s.events.push({ type: 'boost', name, id })
+  return true
+}
+export function launch(s, plans) {
+  const missed = []
+  for (const [key, p] of Object.entries(plans)) {
+    const [id, i] = key.split('.').map(Number)
+    if (!(i == null ? cast(s, id, p === true ? null : p) : boost(s, id, i))) missed.push(key)
+  }
+  return missed
+}
 function guardStep(s, g) {
   g.moving = false
+  if (s.mode !== 'classic') {
+    const clock = s.mode === 'rail' && railClock(s)
+    const dim = s.team[2].boosts[2] && distance(s.team[2], g) < 520
+    g.range =
+      g.baseRange *
+      (s.found.pressPass ? 0.84 : 1) *
+      (dim ? 0.45 : clock?.tunnel ? 0.5 : clock?.stop ? 0.72 : 1)
+    g.chat = countDown(g.chat)
+    g.handover = !clock && (s.stageTick / 30 + g.index * 9) % 48 > (s.found.stationLog ? 39 : 43)
+    if (g.chat || g.handover) {
+      if (g.look && g.chat) turn(g, direction(g, g.look), 3)
+      g.range = 0
+      return
+    }
+    if (g.search > 0 && !g.concern && !g.investigate) {
+      g.search = countDown(g.search)
+      g.face += DT * 2.4
+      return
+    }
+  }
   g.wait = countDown(g.wait)
   g.concern = countDown(g.concern)
   if (g.concern > 0) {
@@ -151,6 +309,12 @@ function guardStep(s, g) {
   }
 }
 export function sees(s, g, a) {
+  if (s.mode !== 'classic') {
+    if (!g.range || (s.shield && distance(a, s.shield) < 135)) return false
+    if (s.team[1].boosts[1] && distance(a, s.team[1]) < 260) return false
+    // Labelled stops give a stationary operative legitimate cover after an interaction.
+    if (!a.moving && a.cover && distance(a, a.cover) < 18) return false
+  }
   let d = distance(g, a)
   if (d > g.range || a.gone || (a.id === 1 && a.active > 0 && d > 23)) return false
   if (d > 18 && Math.abs(angleDelta(g.face, direction(g, a))) > coneAngle) return false
@@ -170,10 +334,12 @@ function observe(s, a) {
   a.seen = !!level
   if (level) {
     const rate = (s.hard ? 0.68 : 0.46) * (s.team[0].active > 0 ? 0.2 : 1)
-    a.risk += rate * level * DT
+    const cover = s.team[0].boosts[2] && distance(a, watcher) > 110 ? 0.5 : 1
+    a.risk += rate * level * DT * cover * (s.mode === 'rail' ? 0.72 : 1)
     if (a.risk > 0.38 && watcher.investigate <= 0) {
       watcher.lastSeen = where(a)
       watcher.concern = 1.55
+      watcher.search = 2
     }
     if (a.risk >= 1 && !a.alert) {
       a.alert = true
@@ -190,15 +356,101 @@ function observe(s, a) {
   }
 }
 function advance(s) {
-  s.stage++
+  const list = sequences[s.mode]
+  s.stage = list[list.indexOf(s.stage) + 1]
   s.stageTick = 0
-  if (s.stage >= 2) {
-    s.guards = makeGuards(s.stage)
-    s.team = deploy(s.stage)
+  s.spray = 0
+  s.sync = 0
+  if (s.mode === 'rail') {
+    for (const a of s.team) {
+      if (a.orders[0]?.key !== 'passenger') {
+        a.delay = 0
+        a.orders = []
+      }
+      a.cover = where(a)
+      a.risk = 0
+      a.alert = false
+      a.seen = false
+      a.moving = false
+    }
+    s.sealTime = 0
+  } else if (s.stage >= 2 || s.mode === 'city') {
+    s.guards = makeGuards(s.stage, s.mode === 'classic' ? 0 : s.edition)
+    s.team = deploy(s.stage, s.mode)
+    if (s.stage === 3 && s.found.cabSlip) for (const g of s.guards.slice(2, 6)) g.chat = 10
+    if (s.stage === 2 && s.entry === 'concierge') for (let g of s.guards) g.chat = 12
+    s.shield = null
     s.lure = null
     s.window = 0
   }
   s.events.push({ type: 'stage', stage: s.stage })
+}
+export function answer(s, choice) {
+  if (!s.puzzle || !Number.isInteger(choice) || choice < 0 || choice > 2) return false
+  const key = s.puzzle
+  if (s.puzzle === 'align' ? caseFile(s).offset !== s.adjustment : proofFor(s)?.answer !== choice) {
+    s.errors++
+    return false
+  }
+  s.receipts.push(key)
+  s.puzzle = null
+  advance(s)
+  return true
+}
+function solveTask(s, a, k) {
+  if (points[k].prop) {
+    s.found[k] = true
+    if (k === 'coffee') for (let b of s.team) b.cd = 0
+    else if (k === 'fountain') {
+      s.spray = 10
+      for (const g of s.guards) g.chat = Math.max(g.chat, 10)
+    } else
+      for (let g of s.guards)
+        if (distance(a, g) < (k === 'taxi' ? 420 : 335)) {
+          g.chat = 9
+          g.look = where(a)
+        }
+    s.events.push({ type: 'prop', key: k })
+    return
+  }
+  if (s.mode === 'rail') {
+    a.cover = where(a)
+    if (k === 'terrace') {
+      s.exit = 'rail'
+      s.end = 'won'
+      s.events.push({ type: 'won' })
+      return
+    }
+    s.found[k] = true
+    if (k === 'passenger') s.clue = true
+    if (k === 'bulletin' || k === 'window') s.proofSource ??= k
+    if (k === 'reserve') s.reservation = 35
+    if (points[k].paired) {
+      s.reservation = 0
+      advance(s)
+      return
+    }
+    s.events.push({ type: 'evidence', key: k })
+    if (s.stage === 10 && s.found.cabin && s.found.casefile) advance(s)
+    if (s.stage === 11 && s.found.witness && s.found.bar) s.puzzle = 'id'
+    if (s.stage === 14 && s.found.fixture && (s.found.bulletin || s.found.window)) s.puzzle = 'section'
+    if (s.stage === 12) {
+      if (s.found.seal && s.found.dispatch) advance(s)
+      else if (k !== 'passenger') s.sealTime = 25
+    }
+  } else if ([6, 7, 8, 9].includes(s.stage)) {
+    s.found[k] = true
+    s.events.push({ type: 'evidence', key: k })
+  } else if (s.stage === 4 || s.stage === 5) {
+    s.found[k] = true
+    s.events.push({ type: 'evidence', key: k })
+    if (s.stage === 5) s.puzzle = 'voice'
+    else if (stationKeys.filter((x) => s.found[x]).length >= 2) s.puzzle = 'time'
+  } else {
+    if (s.stage === 1) s.entry = k
+    advance(s)
+  }
+  if (s.puzzle) s.events.push({ type: 'puzzle' })
 }
 function interact(s, a, o) {
   const k = o.key
@@ -210,11 +462,43 @@ function interact(s, a, o) {
     o.work = 0
     return
   }
-  o.work += DT
+  if (points[k].paired) {
+    a.cover = where(a)
+    const partner = s.team[3 - a.id].orders[0]
+    if (partner?.key !== k || partner.path.length || receivingDesk(s).coach !== points[k].desk) {
+      o.work = 0
+      return
+    }
+  }
+  if (
+    k === 'cabSlip' &&
+    (!s.found.till || (s.stageTick / 30 + 2) % 20 < 6 || (s.stageTick / 30 + 2) % 20 >= 10)
+  ) {
+    a.cover = where(a)
+    return
+  }
+  if (k === 'stationLog' && (s.stageTick / 30) % 16 > 5.4) {
+    a.cover = where(a)
+    return
+  }
+  if (k === 'pressPass' && !s.found.pressDesk) {
+    a.cover = where(a)
+    return
+  }
+  if (k === 'bar' && !railClock(s).dining) {
+    a.cover = where(a)
+    return
+  }
+  if (k === 'bell' && (s.stageTick / 30) % 16 < 7) {
+    a.cover = where(a)
+    return
+  }
+  o.work += DT * (s.team[1].boosts[2] ? 2 : 1)
   if (o.work + 1e-7 < points[k].time) return
   a.orders.shift()
+  if (s.mode !== 'classic' && k !== 'piano' && k !== 'tape') a.cover = where(a)
   if (k === 'piano') {
-    s.window = 15
+    s.window = s.entry === 'service' ? 25 : 15
     s.operator = a.id
     s.events.push({ type: 'piano' })
   } else if (k === 'clue') {
@@ -232,18 +516,44 @@ function interact(s, a, o) {
       s.end = 'won'
       s.events.push({ type: 'won' })
     }
-  } else advance(s)
+  } else solveTask(s, a, k)
 }
 export function step(s) {
-  if (s.end) return
+  if (s.end || s.puzzle) return
   s.tick++
+  if (s.mode === 'rail') {
+    if (railClock(s).left <= 0) {
+      s.end = 'late'
+      s.events.push({ type: 'late' })
+      return
+    }
+    if (s.reservation > 0) {
+      s.reservation = countDown(s.reservation)
+      if (!s.reservation && s.stage === 15) {
+        delete s.found.reserve
+        s.events.push({ type: 'deskExpired' })
+      }
+    }
+    if (s.sealTime > 0) {
+      s.sealTime = countDown(s.sealTime)
+      if (!s.sealTime) {
+        delete s.found.seal
+        delete s.found.dispatch
+        s.events.push({ type: 'sealExpired' })
+      }
+    }
+  }
   s.stageTick++
+  s.spray = countDown(s.spray)
   if (s.window > 0) {
     s.window = distance(s.team[s.operator], points.piano) > 26 ? 0 : countDown(s.window)
     if (!s.window) s.events.push({ type: 'expire' })
   }
   for (let g of s.guards) guardStep(s, g)
   for (let a of s.team) {
+    a.boosts = a.boosts.map(countDown)
+    a.cool = a.cool.map(countDown)
+    if (a.id === 2 && !a.boosts[0]) s.shield = null
     a.cd = countDown(a.cd)
     a.active = countDown(a.active)
     if (a.id === 2 && !a.active) s.lure = null
@@ -253,17 +563,38 @@ export function step(s) {
     else if (a.orders.length) {
       const o = a.orders[0]
       if (o.path.length) {
-        if (walk(a, o.path[0], (s.team[0].active > 0 ? 85 : 105) * (a.id === 1 ? 1.06 : 1)))
+        if (
+          walk(
+            a,
+            o.path[0],
+            (s.team[0].active > 0 ? 85 : 105) *
+              (a.id === 1 ? 1.06 : 1) *
+              (s.mode === 'rail' ? 2.15 : 1) *
+              (s.team[0].boosts[0] ? 1.45 : 1),
+          )
+        )
           o.path.shift()
       } else {
         const before = s.stage
         interact(s, a, o)
-        if (s.stage !== before || s.end) return
+        if (s.stage !== before || s.end || s.puzzle) return
       }
     }
     if (!a.gone) {
       observe(s, a)
       if (s.end) return
+    }
+  }
+  if (s.stage === 6) {
+    for (const key of roofKeys) {
+      const a = s.team[points[key].who]
+      if (s.found[key] && distance(a, points[key]) > 24) delete s.found[key]
+    }
+    s.sync = roofKeys.every((k) => s.found[k]) ? s.sync + DT : 0
+    if (s.sync >= 3 - 1e-6) {
+      s.puzzle = 'align'
+      s.adjustment = 0
+      s.events.push({ type: 'puzzle' })
     }
   }
 }
@@ -287,19 +618,21 @@ export class Timeline {
   }
 }
 export function report(s, rewinds) {
+  const par = s.mode === 'rail' ? 210 : s.mode === 'city' ? 300 : 120
   const achievements = [
     ['无声行动', !s.alarms],
-    ['隐秘航线', s.clue],
+    [s.mode === 'rail' ? '独立证人' : '隐秘航线', s.clue],
     ['一气呵成', !rewinds],
-    ['争分夺秒', (s.tick - (s.began || 0)) * DT <= 120],
+    ['争分夺秒', (s.tick - (s.began || 0)) * DT <= par],
   ]
   const total = clamp(
     750 +
       (s.clue ? 150 : 0) +
       (!s.alarms ? 100 : 0) -
       s.alarms * 65 -
+      s.errors * 35 -
       Math.min(150, rewinds * 20) -
-      Math.floor(Math.max(0, (s.tick - (s.began || 0)) * DT - 120)),
+      Math.floor(Math.max(0, (s.tick - (s.began || 0)) * DT - par)),
     0,
     1000,
   )
@@ -314,14 +647,15 @@ export function report(s, rewinds) {
 // Stop at the first scene change. Never write the branch into the real history.
 export function simulatePlan(source, plans, seconds = 12) {
   const state = structuredClone({ ...source, events: [] })
-  for (const [i, p] of Object.entries(plans)) cast(state, +i, p === true ? null : p)
+  if (state.mode === 'rail') state.began ??= state.tick
+  const missed = launch(state, plans)
   let frames = [],
     alarmAt = null,
     end = null
   for (let i = 0; i <= Math.round(seconds / DT); i++) {
     if (i > 0) step(state)
     if (state.alarms > source.alarms && alarmAt == null) alarmAt = i * DT
-    if (state.stage !== source.stage) {
+    if (state.stage !== source.stage || state.puzzle) {
       end = 'stage'
       break
     }
@@ -332,5 +666,5 @@ export function simulatePlan(source, plans, seconds = 12) {
       break
     }
   }
-  return { frames, alarmAt, end }
+  return { frames, alarmAt, end, missed }
 }

@@ -14,6 +14,8 @@ try {
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto(process.env.GAME_URL || 'http://localhost:3000/')
   await page.waitForSelector('#boot', { state: 'hidden', timeout: 5000 })
+  await page.tap('#home-choose')
+  await page.tap('#start-classic')
   for (const [width, height] of [
     [1440, 900],
     [1280, 720],

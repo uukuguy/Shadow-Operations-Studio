@@ -1,31 +1,44 @@
-import { operatives, points, objectives, steps } from './level.js'
+import { takePlan, validPlan, restorePlan, choosePlan } from './planning.js'
+import { photo, record, progress } from './archive.js'
+import { districtPanel, districtBadge } from './district.js'
+import { syncPanel } from './align.js'
+import { setupBase, avatar } from './base.js'
+import { fact, proofFor } from './cases.js'
+import { advanced, missionName, number, heading, allowedCar } from './campaign.js'
+import { transmission, inquiry, dossier, kitPanel, markerTip, railButtons } from './dispatch.js'
+import { receivingDesk, railClock, carOf, CAR, LENGTH, cars } from './rail.js'
+import { trainSchedule } from './timetable.js'
+import { atHotel, operatives, points, objectives, steps } from './level.js'
 import { nav, clamp, distance } from './navigation.js'
-import { DT, initial, step, order, cast, Timeline, report, simulatePlan } from './simulation.js'
+import {
+  boost,
+  launch,
+  answer,
+  travel,
+  DT,
+  initial,
+  step,
+  order,
+  cast,
+  Timeline,
+  report,
+  simulatePlan,
+} from './simulation.js'
 import { View } from './render.js'
 import { icon } from './icons.js'
 import { Sound } from './sound.js'
+import { createStore } from './storage.js'
 
 const $ = (id) => document.getElementById(id)
-const store = {
-  read(key) {
-    try {
-      return JSON.parse(localStorage.getItem('so1.v1.' + key))
-    } catch {
-      return null
-    }
-  },
-  write(key, data) {
-    try {
-      localStorage.setItem('so1.v1.' + key, JSON.stringify(data))
-      return true
-    } catch {
-      return false
-    }
-  },
-}
+const store = createStore()
 const ui = {
   id: 0,
   all: false,
+  subset: null,
+  selected: [0],
+  box: null,
+  groups: [[], [], []],
+  follow: false,
   aim: false,
   paused: false,
   speed: 1,
@@ -42,7 +55,8 @@ let s = initial(),
   history = new Timeline(s),
   checkpoint = structuredClone(s)
 let previousMarkerKey, drawKey
-let view,
+let base,
+  view,
   previous = performance.now(),
   acc = 0,
   toastTime = 0,
@@ -52,14 +66,23 @@ let view,
 const clock = (t) =>
   [Math.floor(t / 60), Math.floor(t % 60)].map((n) => String(n).padStart(2, '0')).join(':')
 const time = () => (s.began == null ? 0 : (s.tick - s.began) * DT)
-const safe = () => !s.end && !$('panel').open
+const safe = () => !s.end && !s.puzzle && $('base').hidden && !$('panel').open
 const frozen = () => ui.paused || !safe() || !$('rewinds').hidden
 
-const picture = (id) => '<div class="avatar" style="--pos:' + id * 50 + '%"></div>'
+const picture = avatar
 const keycap = (t) => '<kbd>' + t + '</kbd>'
-const active = () => (ui.all ? s.team.filter((a) => !a.gone) : [s.team[ui.id]])
+const active = () => s.team.filter((a) => !a.gone && (ui.all || (ui.subset || [ui.id]).includes(a.id)))
+const isRail = () => s.mode === 'rail'
+const isClassic = () => s.mode === 'classic'
+function sceneAudio() {
+  audio.update(
+    atHotel(s.stage) && $('base').hidden,
+    $('base').hidden && frozen(),
+    isRail() && $('base').hidden ? railClock(s) : null,
+  )
+}
 function note(message, duration = 3.2, id = -1, danger = false) {
-  $('game').classList.toggle('lobby', s.stage === 2)
+  $('game').classList.toggle('lobby', atHotel(s.stage))
   let a = $('announcement')
   a.hidden = false
   a.classList.toggle('danger', danger)
@@ -77,7 +100,7 @@ function startClock() {
 }
 function persist() {
   store.write('prefs', prefs)
-  audio.update(s.stage === 2, frozen())
+  sceneAudio()
   if (prefs.sound) audio.start()
   refresh()
 }
@@ -117,6 +140,34 @@ function stopForecast() {
   $('game').classList.remove('forecast')
   $('forecast').hidden = true
 }
+function compare() {
+  if (!ui.paused || isClassic()) return
+  stopForecast()
+  const current = takePlan(s, ui.plans)
+  if (!validPlan(s, ui.reference)) {
+    ui.reference = current
+    note('方案 A 已保留。调整路线或技能后，点「方案对照」或按 B 比较。', 5)
+    refresh()
+    return
+  }
+  choosePlan(
+    s,
+    ui.reference,
+    current,
+    dialog,
+    (p) => {
+      ui.plans = restorePlan(s, p)
+      closeDialog()
+      refresh()
+      note('已采用方案 ' + (p === current ? 'B' : 'A') + ' · 仍在暂停中', 3)
+    },
+    () => {
+      ui.reference = null
+      closeDialog()
+      refresh()
+    },
+  )
+}
 function predict() {
   if (!ui.paused || forecast) return
   ui.aim = false
@@ -133,8 +184,14 @@ function predict() {
       : end === 'stage'
         ? '阶段完成'
         : end === 'won'
-          ? '撤离成功'
-          : '未新增警报'
+          ? '行动成功'
+          : end === 'late'
+            ? '错过终点'
+            : end === 'lost'
+              ? '行动中断'
+              : forecast.missed.length
+                ? '有技能未生效'
+                : '未新增警报'
   bar.innerHTML =
     '<div><b>路线预演</b><span id="ahead"></span><span style="color:' +
     (alarmAt != null ? 'var(--danger)' : 'var(--a)') +
@@ -145,6 +202,16 @@ function predict() {
     '</button></div><input id="scrub" aria-label="预演时间" type="range" step="1" min="0" max="' +
     (frames.length - 1) +
     '" value="0">'
+  if (!isClassic()) {
+    bar.insertAdjacentHTML(
+      'beforeend',
+      '<button id="pinPlan" data-tip="按 B 保留当前方案，修改后可以对照两组部署。">' +
+        icon('layers', 14) +
+        (validPlan(s, ui.reference) ? '方案对照　B' : '保留为方案 A　B') +
+        '</button>',
+    )
+    $('pinPlan').onclick = compare
+  }
   $('stopForecast').onclick = stopForecast
   $('scrub').oninput = () => {
     forecast.play = false
@@ -168,6 +235,26 @@ function refresh() {
   stopForecast()
   stamp = ''
   if (!view) return
+  ui.selected = active().map((a) => a.id)
+  $('game').classList.toggle('rail', isRail())
+  $('game').classList.toggle('isPaused', ui.paused)
+  $('brief').querySelector('strong').textContent = missionName(s)
+  $('brief').querySelector('.eyebrow').innerHTML = '<i class="stripes"></i>MISSION ' + number(s)
+  $('kit').hidden = isClassic()
+  if (!isClassic()) {
+    const count = Object.keys(ui.plans).filter((k) => k.includes('.')).length
+    $('kit').innerHTML =
+      `<button id="kitOpen" data-tip="切换队员与规划技能 · E">${icon('layers', 15)}${operatives[ui.id].name}技能${count ? ' +' + count : '　E'}</button><button id="teamOpen" data-tip="多选队员与编组 · G">${icon('team', 15)}编组${ui.selected.length > 1 ? ' ' + ui.selected.length : ''}</button>`
+    $('kitOpen').onclick = showKit
+    $('teamOpen').onclick = groups
+  }
+  $('carBar').hidden = !isRail()
+  $('routeInfo').onclick = showMap
+  $('district').hidden = s.mode !== 'city'
+  $('district').onclick = () =>
+    s.returnTo ? transfer(s.returnTo.stage) : districtPanel(s, dialog, transfer)
+  $('district').dataset.tip = '城市区域地图 · D'
+  $('timer').title = isRail() ? '距离终点站' : '行动时间'
   $('pause').innerHTML = icon(ui.paused ? 'play' : 'pause', 16)
   $('pause').dataset.tip = ui.paused ? '同步执行 · 空格' : '战术暂停 · 空格'
   $('pause').ariaLabel = ui.paused ? '同步执行' : '战术暂停'
@@ -175,6 +262,8 @@ function refresh() {
   $('sound').innerHTML = icon(prefs.sound ? 'audio' : 'muted')
   $('intel').classList.toggle('active', ui.intel)
   $('tactical').hidden = !ui.paused || !!s.end
+  $('compare').hidden = !ui.paused || !validPlan(s, ui.reference)
+  $('compare').onclick = compare
   const delay = s.team[ui.id].delay
   $('tactical').innerHTML =
     '<b>战术暂停</b><button id="delay">延迟 ' +
@@ -223,12 +312,14 @@ function refresh() {
   if (ui.all && !ui.paused && !ui.aim)
     $('hints').innerHTML = '<button id="single">' + icon('team', 16) + '全队行动 · 点击取消</button>'
   if ($('single')) $('single').onclick = group
-  audio.update(s.stage === 2, frozen())
+  sceneAudio()
   updateHud()
 }
 function updateHud() {
   const done = s.team.filter((a) => a.gone).length
-  const tick = clock(time())
+  const rail = isRail() ? railClock(s) : null
+  const tick = clock(rail ? Math.ceil(rail.left) : time())
+  $('timer').classList.toggle('urgent', !!rail && rail.left < 45)
   if ($('timer').textContent !== tick) $('timer').textContent = tick
   const risk = Math.max(...s.team.filter((a) => !a.gone).map((a) => a.risk), 0)
   let status =
@@ -238,10 +329,38 @@ function updateHud() {
     $('status').innerHTML = icon(risk ? 'eye' : ui.intel ? 'layers' : 'stealth', 15) + status
     $('status').style.color = risk >= 1 ? 'var(--danger)' : risk ? 'var(--b)' : 'var(--a)'
   }
-  const phase = [s.stage, s.clue, done, Math.ceil(s.window)].join('/')
+  const phase = [
+    s.mode,
+    s.stage,
+    Object.keys(s.found),
+    s.clue,
+    done,
+    Math.ceil(s.window),
+    Math.ceil(s.sealTime),
+    Math.ceil(s.reservation),
+    Math.ceil(s.sync),
+    rail?.label,
+    rail?.next,
+    rail?.mealChange,
+    rail?.dining,
+    rail ? carOf(view.x) : '',
+    rail ? s.team.map((a) => carOf(a.x)) : '',
+  ].join('/')
   if (stamp !== phase) {
     stamp = phase
-    $('area').textContent = steps[s.stage].area
+    if (s.mode === 'city') $('district').innerHTML = districtBadge(s)
+    $('area').textContent = rail ? cars[carOf(view.x)] : steps[s.stage].area
+    if (rail) {
+      sceneAudio()
+      railButtons(s, $('carBar'), focusCar, carOf(view.x))
+      const desk = receivingDesk(s)
+      const label =
+        s.stage === 15
+          ? '签收台 0' + desk.coach + ' 车 · ' + desk.remaining + 's'
+          : rail.label + ' · ' + rail.next + 's'
+      $('routeInfo').innerHTML = icon('clock', 14) + '<span>时刻表</span>' + label
+    }
+    $('routeInfo').hidden = !rail
     let title = [
       steps[0].hint,
       steps[1].hint,
@@ -256,14 +375,24 @@ function updateHud() {
           : s.stage === 3
             ? '登上西侧接应车'
             : '可选 · 收集隐秘情报'
+    if (!isClassic()) [title, optional] = heading(s)
     $('objectives').innerHTML =
       '<button id="goal">' +
       icon('diamond', 18) +
       title +
       '</button><button id="bonus" class="side ' +
-      (s.clue && s.stage !== 2 ? 'done' : '') +
+      (s.clue && [0, 3, 13].includes(s.stage) ? 'done' : '') +
       '">' +
-      icon(s.stage === 2 ? 'clock' : s.clue ? 'check' : s.stage === 3 ? 'flag' : 'info', 17) +
+      icon(
+        s.stage === 2
+          ? 'clock'
+          : s.clue && [0, 3, 13].includes(s.stage)
+            ? 'check'
+            : s.stage === 3
+              ? 'flag'
+              : 'info',
+        17,
+      ) +
       optional +
       '</button>'
     $('goal').onclick = () => guide(false)
@@ -277,10 +406,14 @@ function updateHud() {
             `<button id="mark-${k}" class="marker ${points[k].side ? 'side' : ''}" aria-label="${points[k].label}"><b>${points[k].label}</b><i>${icon(points[k].side ? 'info' : k === 'contact' ? 'signal' : k === 'piano' ? 'clock' : k === 'tape' ? 'info' : 'flag', 16)}</i></button>`,
         )
         .join('')
+      for (const k of marks) $('mark-' + k).dataset.tip = markerTip(s, k)
       for (let k of marks)
         $('mark-' + k).onclick = (e) => {
-          if ($('mark-' + k).classList.contains('off')) view.focus(points[k])
-          else command(points[k], k, e.shiftKey)
+          if ($('mark-' + k).classList.contains('off')) {
+            view.focus(points[k])
+            if (isClassic()) return
+          }
+          command(points[k], k, e.shiftKey)
         }
     }
   }
@@ -288,32 +421,45 @@ function updateHud() {
     const i = a.id,
       member = $('member' + i),
       btn = $('skill' + i)
-    member.classList.toggle('selected', !a.gone && (ui.all || i === ui.id))
+    member.classList.toggle('selected', !a.gone && ui.selected.includes(i))
     member.classList.toggle('gone', a.gone)
     const pending = a.orders[0]
+    const pendingWitness = pending?.key === 'passenger'
+    const tasks = a.orders.map((o) => (o.key ? points[o.key].label : '移动')).join(' → ')
+    const portrait = $('agent' + i)
+    const tip =
+      '<b>' +
+      operatives[i].name +
+      ' · ' +
+      operatives[i].role +
+      '</b><br>' +
+      (tasks || '点击选择，双击定位 · ' + (i + 1))
+    if (portrait.dataset.tip !== tip) portrait.dataset.tip = tip
     const label = a.gone
       ? '已撤离'
       : a.alert
         ? '警报'
         : a.risk > 0
           ? '警觉'
-          : ui.plans[i]
-            ? '待命'
-            : a.delay > 0
-              ? '+' + Math.ceil(a.delay) + 's'
-              : a.orders.length > 1
-                ? a.orders.length + ' 步'
-                : pending
-                  ? pending.path.length
-                    ? ui.paused
-                      ? '待命'
-                      : '移动'
-                    : pending.key === 'tape' && !s.window
-                      ? '等待'
-                      : '互动'
-                  : s.window && s.operator === i
-                    ? '留守'
-                    : ''
+          : pendingWitness && ui.paused
+            ? '问询' + (a.orders.length > 1 ? ' +1' : '中')
+            : ui.plans[i]
+              ? '待命'
+              : a.delay > 0
+                ? '+' + Math.ceil(a.delay) + 's'
+                : a.orders.length > 1
+                  ? a.orders.length + ' 步'
+                  : pending
+                    ? pending.path.length
+                      ? ui.paused
+                        ? '待命'
+                        : '移动'
+                      : pending.key === 'tape' && !s.window
+                        ? '等待'
+                        : '互动'
+                    : s.window && s.operator === i
+                      ? '留守'
+                      : ''
     const state = member.querySelector('.state')
     if (state.textContent !== label) state.textContent = label
     let text = a.gone
@@ -350,10 +496,15 @@ function markers() {
   if (key === previousMarkerKey) return
   previousMarkerKey = key
   const blocks = [
+    'carBar',
+    'kit',
+    'routeInfo',
+    'district',
     'mission',
     'time',
     'options',
     'tactical',
+    'compare',
     'hints',
     'squad',
     'radar',
@@ -368,6 +519,8 @@ function markers() {
     let x = p.x,
       y = p.y - (k === 'contact' ? 45 : 18) * view.u * view.k
     const off = p.x < 5 || p.x > view.width - 5 || p.y > view.height - 6 || p.y < 12
+    el.hidden = isRail() && off && carOf(view.x) !== carOf(points[k].x)
+    if (el.hidden) continue
     const side = points[k].side
     const collides = (x, y, w, h) =>
       markerLayout.some(
@@ -411,7 +564,41 @@ function markers() {
     markerLayout.push(el.getBoundingClientRect())
   }
 }
+function showMap() {
+  if (isRail())
+    return trainSchedule(s, dialog, (i) => {
+      closeDialog()
+      if (!ui.paused) pause()
+      focusCar(i, true)
+    })
+  if (s.mode === 'city') districtPanel(s, dialog, transfer)
+}
+function focusCar(i, immediate = false) {
+  if (!isRail()) return
+  const dest = { x: (clamp(i, 0, 7) + 0.5) * CAR, y: 496 }
+  ui.follow = false
+  if (immediate || Math.abs(view.x - dest.x) > CAR * 1.7) {
+    view.target = null
+    view.x = dest.x
+    view.y = 496
+    view.update()
+  } else view.focus(dest)
+  drawKey = null
+  stamp = ''
+}
 function guide(bonus) {
+  if (!isClassic()) {
+    let list = objectives(s).filter((k) => !!points[k].side === bonus)
+    if (!list.length) list = objectives(s)
+    const k = list[(list.indexOf(ui.lastGuide) + 1) % list.length]
+    if (!k) return
+    ui.lastGuide = k
+    ui.follow = false
+    if (isRail()) focusCar(carOf(points[k].x), true)
+    view.focus(points[k], !isRail())
+    note(markerTip(s, k), 4)
+    return
+  }
   const k =
     bonus && s.stage < 2 && !s.clue
       ? 'clue'
@@ -425,17 +612,105 @@ function guide(bonus) {
   view.focus(points[k], true)
   note(k === 'clue' ? '取走北侧的情报箱，解锁码头快艇。' : steps[s.stage].intro, 5)
 }
-function select(id) {
+function select(id, follow = true) {
   if (!safe() || s.team[id].gone) return
   ui.id = id
+  ui.subset = null
   ui.all = false
+  ui.follow = follow
   ui.aim = false
   const p = view.screen(s.team[id])
-  if (p.x < 28 || p.x > view.width - 28 || p.y < 80 || p.y > view.height - 35) view.focus(s.team[id])
+  if (follow && (p.x < 28 || p.x > view.width - 28 || p.y < 80 || p.y > view.height - 35)) {
+    if (isRail()) focusCar(carOf(s.team[id].x), true)
+    view.focus(s.team[id])
+    ui.follow = true
+  }
   audio.cue()
   refresh()
 }
+function multi(ids, follow = false) {
+  const list = ids.filter((i) => !s.team[i].gone)
+  if (!list.length) return
+  ui.id = list[0]
+  ui.aim = false
+  ui.subset = list.length === 1 ? null : list
+  ui.all = list.length === s.team.filter((a) => !a.gone).length
+  if (follow) view.focus(s.team[ui.id])
+  refresh()
+}
+function assign(slot, save) {
+  if (save) {
+    ui.groups[slot] = [...ui.selected]
+    note('已编组 · ' + (slot + 4) + '　' + ui.selected.map((id) => operatives[id].name).join(' / '), 2)
+  } else if (ui.groups[slot].some((id) => !s.team[id].gone)) multi(ui.groups[slot], true)
+  else note('按 Shift + ' + (slot + 4) + ' 保存当前编组。', 2)
+}
+function groups() {
+  const actions = {}
+  const team = operatives
+    .map((a, i) => {
+      actions['choose' + i] = () => {
+        const list = ui.selected.includes(i) ? ui.selected.filter((id) => id !== i) : [...ui.selected, i]
+        multi(list)
+        groups()
+      }
+      return `<button data-do="choose${i}" class="${ui.selected.includes(i) ? 'active' : ''}" ${s.team[i].gone ? 'disabled' : ''}>${avatar(i)}${a.name}</button>`
+    })
+    .join('')
+  const list = ui.groups
+    .map((g, i) => {
+      actions['write' + i] = () => {
+        assign(i, true)
+        groups()
+      }
+      actions['use' + i] = () => {
+        closeDialog()
+        assign(i, false)
+      }
+      return `<div class="row"><button data-do="write${i}">保存至 ${i + 4}</button><button data-do="use${i}" ${g.length ? '' : 'disabled'}>${g.length ? g.map((id) => operatives[id].name).join(' · ') : '未设置'}</button></div>`
+    })
+    .join('')
+  dialog(
+    'SQUAD　/　战术调度',
+    '行动编组',
+    `<div class="row selectKit">${team}</div><p>点选队员后，可保存到一个数字键。按住 Shift 拖动地图也可以框选队员。</p>${list}<button class="primary wide" data-do="close">使用当前选择</button>`,
+    actions,
+  )
+}
+function showKit() {
+  if (isClassic()) return
+  kitPanel(
+    s,
+    ui,
+    dialog,
+    (id, i) => {
+      closeDialog()
+      if (ui.paused) {
+        const key = id + '.' + i
+        if (ui.plans[key]) delete ui.plans[key]
+        else {
+          ui.plans[key] = true
+          note(advanced[id][i][0] + ' · 已加入同步计划', 2)
+        }
+      } else if (boost(s, id, i)) {
+        startClock()
+        handleEvents()
+      } else note('附近没有可以交谈的巡逻员。', 2)
+      refresh()
+    },
+    (id) => {
+      closeDialog()
+      skill(id)
+    },
+    (id) => {
+      closeDialog()
+      select(id, false)
+      showKit()
+    },
+  )
+}
 function group() {
+  ui.subset = null
   ui.aim = false
   ui.all = !ui.all
   if (ui.all) note('全队已选中 · 点击地面编队移动', 2)
@@ -449,6 +724,7 @@ function cancel() {
       a.orders = []
       a.delay = 0
       delete ui.plans[a.id]
+      for (let i = 0; i < 3; i++) delete ui.plans[a.id + '.' + i]
     }
   hideNote()
   refresh()
@@ -497,12 +773,21 @@ function command(p, key, shift = false) {
   if (!safe()) return
   if (ui.aim) {
     const dest = nav(s.stage).nearest(p)
-    if (dest) use(2, dest)
+    if (dest && isRail() && carOf(s.team[2].x) !== carOf(dest.x))
+      note('声波诱饵只能投放到墨子所在的车厢。')
+    else if (dest) use(2, dest)
     else note('请把诱饵放在可通行的地面上。')
     return
   }
-  if (key && s.stage === 2) {
-    if (ui.all) {
+  if (key && points[key].paired) multi([1, 2])
+  if (
+    key &&
+    points[key].who != null &&
+    (!ui.selected.includes(points[key].who) || ui.selected.length !== 1)
+  )
+    select(points[key].who, false)
+  if (['piano', 'tape'].includes(key) && s.stage === 2) {
+    if (ui.selected.length > 1) {
       note('钢琴和前台要分头行动，请点击头像选择单名队员。')
       return
     }
@@ -514,14 +799,21 @@ function command(p, key, shift = false) {
       return
     }
   }
-  const add = shift || ui.append
+  const keepWitness = ['dispatch', 'fixture'].includes(key) && s.team[2].orders[0]?.key === 'passenger'
+  const add = shift || ui.append || keepWitness
   let ok = 0
   for (let a of active()) {
-    const dest = ui.all && !key ? { x: p.x + (a.id - 1) * 37, y: p.y + Math.abs(a.id - 1) * 26 } : p
+    const dest =
+      ui.selected.length > 1 && !key ? { x: p.x + (a.id - 1) * 37, y: p.y + Math.abs(a.id - 1) * 26 } : p
     if (order(s, a.id, dest, key, add)) ok++
   }
   if (!ok) {
-    note('无法到达 · 请选择附近空地或检查路线。', 2)
+    note(
+      isRail() && !allowedCar(s, ui.id, p.x)
+        ? '此车厢需要通行凭证。查看左上角简报了解准入条件。'
+        : '无法到达 · 请选择附近空地或检查路线。',
+      3,
+    )
     return
   }
   startClock()
@@ -530,6 +822,8 @@ function command(p, key, shift = false) {
   drawKey = null
   audio.cue('move')
 
+  if (key && points[key].paired) note('白狐与墨子会在 0' + points[key].desk + ' 车等候签收。', 3, 5)
+  if (keepWitness) note('墨子会先完成乘客问询，再执行新指令。可以清除指令改派。', 4, 2)
   if (ui.paused && s.stage === 2 && key && s.team.filter((a) => a.orders.length).length === 1)
     note('切换另一名队员，分别安排钢琴和前台的行动。', 3)
   if ((key === 'van' || key === 'boat') && !ui.all)
@@ -547,47 +841,181 @@ function pause() {
   ui.aim = false
   ui.append = false
   if (!ui.paused) {
-    for (let [i, p] of Object.entries(ui.plans)) {
-      startClock()
-      cast(s, +i, p === true ? null : p)
-    }
+    ui.reference = null
+    if (Object.keys(ui.plans).length) startClock()
+    const missed = launch(s, ui.plans)
     ui.plans = {}
     hideNote()
+    if (missed.length) note('有技能未生效，请检查巡逻员距离或诱饵位置。', 3)
+    if (isRail()) startClock()
   }
   audio.cue()
   refresh()
 }
-function nextStage() {
+function renderNow() {
+  view.paint(s, { ...ui, cones: prefs.cones, rain: prefs.rain }, 0)
+  markers()
+}
+function transfer(destination) {
+  const plans = travel(s, destination, ui.plans)
+  if (!plans) return
+  closeDialog()
+  hideNote()
+  Object.assign(ui, {
+    id: 0,
+    plans,
+    reference: null,
+    subset: null,
+    all: false,
+    paused: true,
+    speed: 1,
+    aim: false,
+    follow: false,
+    append: false,
+    hoverGuard: null,
+  })
+  centerStage()
+  refresh()
+  saveResume()
+  audio.cue('stage')
+  note('<b>' + steps[s.stage].name + '</b><br>' + steps[s.stage].intro, 7)
+  renderNow()
+}
+function snapshot() {
+  return {
+    s: { ...s, events: [] },
+    checkpoint,
+    rewinds: ui.rewinds,
+    plans: ui.plans,
+    groups: ui.groups,
+    selected: active().map((a) => a.id),
+    reference: validPlan(s, ui.reference) ? ui.reference : null,
+  }
+}
+function saveResume() {
+  if (!s.end && $('base').hidden) store.write('resume', snapshot())
+}
+function home() {
+  saveResume()
+  closeDialog()
+  hideNote()
+  stopForecast()
+  base.show()
+  audio.scene(false)
+  sceneAudio()
+}
+function launchScene(explanation) {
+  hideNote()
+  transmission(s, dialog, home, closeDialog, help, explanation)
+}
+function askEvidence(wrong = false) {
+  hideNote()
+  if (s.puzzle === 'align')
+    return syncPanel(
+      s,
+      dialog,
+      () => {
+        if (answer(s, 0)) {
+          closeDialog()
+          handleEvents('两条声轨已经对齐。掌声中的断点证实录音遭到剪接。')
+        } else askEvidence(true)
+      },
+      home,
+      wrong,
+    )
+  inquiry(
+    s,
+    dialog,
+    (i) => {
+      const explanation = proofFor(s).explain
+      if (answer(s, i)) {
+        closeDialog()
+        handleEvents(explanation)
+      } else askEvidence(true)
+    },
+    home,
+    wrong,
+  )
+}
+function centerStage() {
+  view.home(s.stage)
+  if (isRail()) {
+    focusCar({ 10: 1, 11: 3, 12: 0, 13: 7, 14: 5, 15: 3 }[s.stage], true)
+    if (view.width / view.height < 0.88 && s.stage === 10) {
+      view.x = (s.team[1].x + points.cabin.x) / 2
+      view.update()
+    }
+  }
+}
+function nextStage(explanation) {
+  ui.follow = false
+  ui.subset = null
+  ui.hoverGuard = null
+  ui.lastGuide = null
   if (view.width / view.height < 1 && s.stage === 1) view.focus(points.hotel)
   ui.aim = ui.all = ui.append = false
   ui.plans = {}
-  if (s.stage >= 2) {
-    ui.id = 0
+  if (!isClassic() || s.stage >= 2) {
+    ui.id = isRail() && [10, 12].includes(s.stage) ? 1 : 0
     ui.paused = true
     ui.speed = 1
-    view.home(s.stage)
+    centerStage()
   }
   checkpoint = structuredClone({ ...s, events: [] })
   store.write('auto', { s: checkpoint, rewinds: ui.rewinds })
   audio.cue('stage')
   refresh()
+  saveResume()
+  if (!isClassic()) return launchScene(explanation)
   note(
     '<b>' + steps[s.stage].name + '</b><br>' + steps[s.stage].intro,
     s.stage === 1 ? 7 : 16,
     s.stage === 2 ? 2 : 1,
   )
 }
-function handleEvents() {
+function handleEvents(explanation) {
   const events = s.events.splice(0)
   for (const e of events) {
-    if (e.type === 'stage') nextStage()
+    if (e.type === 'stage') nextStage(explanation)
+    if (e.type === 'puzzle') {
+      saveResume()
+      askEvidence()
+    }
+    if (e.type === 'evidence' && fact(s, e.key))
+      note(
+        fact(s, e.key) +
+          (s.returnTo && ['cabSlip', 'stationLog', 'pressPass'].includes(e.key)
+            ? '<br><b>旁证已归档 · 可返回主线</b>'
+            : ''),
+        5,
+      )
+    if (e.type === 'prop')
+      note(
+        points[e.key].label +
+          ' · ' +
+          (e.key === 'coffee'
+            ? '全队主技能已恢复'
+            : e.key === 'fountain'
+              ? '巡逻员会停留 10 秒'
+              : '附近的巡逻员暂时停下了'),
+        3,
+      )
+    if (e.type === 'boost') {
+      audio.cue('skill')
+      note(operatives[e.id].name + ' · ' + e.name, 2)
+    }
+    if (e.type === 'deskExpired')
+      note('预约已结束，列车长恢复轮值。可重新预约，或按 D 查看时刻表。', 4, 5)
+    if (e.type === 'sealExpired')
+      note('签章已过期。请重新安排两人，在 25 秒内完成两处签章。', 5, 5, true)
+    if (e.type === 'late') finish()
     if (e.type === 'clue') {
       audio.cue('stage')
       note('找到航线图 · 撤离时可搭乘东侧的快艇。', 5, 1)
     }
     if (e.type === 'piano') {
       audio.cue('skill')
-      note('机关已开启，15 秒内在前台取证。', 3, 2)
+      note('机关已开启，' + Math.ceil(s.window) + ' 秒内在前台取证。', 3, 2)
     }
     if (e.type === 'expire') note('机关已复位，重新点击钢琴即可启动。', 4)
     if (e.type === 'skill') {
@@ -599,6 +1027,7 @@ function handleEvents() {
       note('身份暴露！立即离开红色视野或按 R 回溯。', 3, -1, true)
     }
     if (e.type === 'evac') {
+      ui.selected = active().map((a) => a.id)
       let next = s.team.find((a) => !a.gone)
       if (next && s.team[ui.id].gone) select(next.id)
       if (next)
@@ -612,7 +1041,7 @@ function handleEvents() {
 }
 function closeDialog() {
   $('panel').close()
-  audio.update(s.stage === 2, frozen())
+  sceneAudio()
 }
 function restore(snapshot, rewinds = 0, checkpointState = snapshot, rewound = false) {
   if (!snapshot || snapshot.end) return
@@ -620,6 +1049,7 @@ function restore(snapshot, rewinds = 0, checkpointState = snapshot, rewound = fa
   closeDialog()
   $('rewinds').hidden = true
   s = structuredClone(snapshot)
+  audio.scene(isRail())
   s.events = []
   if (!rewound) {
     history.reset(s)
@@ -629,15 +1059,23 @@ function restore(snapshot, rewinds = 0, checkpointState = snapshot, rewound = fa
     id: s.team.find((a) => !a.gone).id,
     rewinds,
     plans: {},
+    reference: null,
     paused: true,
     aim: false,
     append: false,
     all: false,
+    subset: null,
+    box: null,
+    follow: false,
+    lastGuide: null,
     speed: 1,
     hoverGuard: null,
   })
-  view.home(s.stage)
+  if (isRail() && s.stage === 10) ui.id = 1
+  centerStage()
   refresh()
+  if (s.puzzle) askEvidence()
+  renderNow()
 }
 function rewind(seconds) {
   const frame = history.back(s, seconds),
@@ -645,19 +1083,24 @@ function rewind(seconds) {
   if (!dt) {
     note('还没有更早的行动记录。', 2)
     $('rewinds').hidden = true
-    audio.update(s.stage === 2, frozen())
+    sceneAudio()
     return
   }
-  restore(frame, ui.rewinds + 1, frame.stage < checkpoint.stage ? frame : checkpoint, true)
-  if (checkpoint.stage > s.stage || checkpoint.tick > s.tick) checkpoint = structuredClone(s)
+  restore(frame, ui.rewinds + 1, checkpoint, true)
+  if (checkpoint.tick > s.tick || checkpoint.mode !== s.mode) checkpoint = structuredClone(s)
   audio.cue('back')
   note('已回溯 ' + dt.toFixed(1) + ' 秒 · 调整指令后继续', 3)
 }
-function restart(hard = s.hard) {
-  restore(initial(hard))
-  ui.paused = false
+function restart(hard = s.hard, mode = s.mode) {
+  ui.groups = [[], [], []]
   ui.intel = false
+  const edition = store.read('records')?.[mode + (hard ? 'X' : '')]?.clears || 0
+  restore(initial(hard, mode, edition % 12))
+  ui.paused = !isClassic()
+  store.write('auto', { s: checkpoint, rewinds: 0 })
+  saveResume()
   refresh()
+  if (!isClassic()) launchScene()
 }
 function dialog(tag, title, content, actions, locked = false) {
   stopForecast()
@@ -682,15 +1125,34 @@ function dialog(tag, title, content, actions, locked = false) {
       }),
   )
   if (!el.open) el.showModal()
-  audio.update(s.stage === 2, true)
+  el.scrollTop = 0
+  el.setAttribute('aria-label', title)
+  el.querySelector('[data-do=deploy]')?.focus({ preventScroll: true })
+  sceneAudio()
 }
 function brief() {
+  if (s.returnTo) return districtPanel(s, dialog, transfer)
+  if (!isClassic()) return dossier(s, dialog, help)
   dialog(
     'MISSION 01　/　行动简报',
     '霓虹之下',
     `
  <p>海港市 · 22:40　小雨<br>峰会前，一段疑似遭剪接的会谈录音即将流出。应林教授委托，国安小组需要低调取回原件，核验事实，保护与会双方。</p>
- <div class="group">${steps.map((p, i) => '<div class="row" style="color:' + (i === s.stage ? 'var(--b)' : i < s.stage ? 'var(--a)' : '#9fb1b9') + '">' + (i < s.stage ? icon('check', 17) : '0' + (i + 1)) + ' <b>' + p.name + '</b><span>' + p.area + '</span></div>').join('')}</div>
+ <div class="group">${steps
+   .slice(0, 4)
+   .map(
+     (p, i) =>
+       '<div class="row" style="color:' +
+       (i === s.stage ? 'var(--b)' : i < s.stage ? 'var(--a)' : '#9fb1b9') +
+       '">' +
+       (i < s.stage ? icon('check', 17) : '0' + (i + 1)) +
+       ' <b>' +
+       p.name +
+       '</b><span>' +
+       p.area +
+       '</span></div>',
+   )
+   .join('')}</div>
  <p>${steps[s.stage].intro}</p>
  <p class="muted">额外目标 · 找到便利店北侧的情报箱，解锁另一条撤离路线。<br>本作人物、地点与情节均属虚构。</p>
  <div class="row"><button data-do="help">操作指南</button><button class="primary" data-do="close">返回行动</button></div>`,
@@ -705,28 +1167,31 @@ function help() {
  <p>点击头像或按 <b>1 / 2 / 3</b> 切换队员。点击地面移动，点击<b style="color:var(--b)">金色标记</b>自动前往并互动。按 <b>A</b> 全选。点击左上角任务可定位目标。</p>
  <p>避开<b style="color:var(--danger)">红色视野</b>。暴露条满后仍被注视将中断任务。离开视野可降低关注度。按 <b>Tab</b> 查看遮挡和巡逻路线，<b>R</b> 打开回溯。</p>
  <p><b>空格</b> 暂停，分别给队员下令，点击预演或按 P 查看接下来 12 秒，再按空格同步执行。暂停时可设置 0–5 秒出发延迟。按住 <b>Shift</b> 追加路点，右键或 <b>X</b> 清除指令。</p>
+ ${!isClassic() || !$('base').hidden ? '<p><b>E</b> 打开队员技能，<b>G</b> 打开编组。Shift 拖动框选，Shift + 4 / 5 / 6 保存选择，按相应数字键调出。按 B 保留方案，改好再按 B 对照。D 打开区域地图或列车时刻表。列车上用左右方向键切换车厢。点击有专属分工的标记会自动选人。</p>' : ''}
  <div class="group">${operatives.map((a, i) => '<div class="row">' + picture(i) + '<div><b style="color:' + a.color + '">' + a.name + ' · ' + a.skill + '</b><br>' + a.info + '</div></div>').join('')}</div>
  <p class="muted">点击技能按钮或按 Q 施放。拖动平移，双指或滚轮缩放，双击头像定位。F 切换速度，M 静音，Esc 打开菜单。<br>建议横屏游玩。</p>
- <div class="row"><button data-do="brief">行动简报</button><button class="primary" data-do="close">知道了</button></div>`,
+ <div class="row">${$('base').hidden ? '<button data-do="brief">行动简报</button>' : ''}<button class="primary" data-do="close">知道了</button></div>`,
     { brief },
   )
 }
 function save() {
-  if (
-    store.write('manual', { s: { ...s, events: [] }, checkpoint, rewinds: ui.rewinds, plans: ui.plans })
-  ) {
-    closeDialog()
-    note('已保存到此设备 · ' + clock(time()), 2)
-  } else note('无法存档，请检查浏览器存储权限。')
+  const persisted = store.write('manual', snapshot())
+  closeDialog()
+  if (persisted) note('已保存到此设备 · ' + clock(time()), 2)
+  else note('浏览器未能保存进度。存档暂时保留在当前页面内，刷新或关闭后会丢失。', 6, -1, true)
 }
 function load(key) {
   const item = store.read(key)
   if (item?.s) {
     restore(item.s, item.rewinds, item.checkpoint)
     ui.plans = item.plans || {}
+    ui.groups = item.groups || [[], [], []]
+    ui.reference = validPlan(s, item.reference) ? item.reference : null
+    if (item.selected?.length) multi(item.selected)
+    if (isRail()) focusCar(carOf(s.team[ui.id].x), true)
     refresh()
-    note('已恢复 · ' + steps[s.stage].name + '，按播放继续。', 3)
-  }
+    if (!s.puzzle) note('已恢复 · ' + steps[s.stage].name + '，按播放继续。', 3)
+  } else if (key === 'manual') note('还没有手动存档。按 S 或打开行动菜单保存。', 3)
 }
 function menu() {
   let manual = store.read('manual'),
@@ -754,9 +1219,11 @@ function menu() {
  </div>
  <div class="row group"><button data-do="restart">重新开始</button><button data-do="hard">${s.hard ? '标准' : '专家'}模式</button></div>
  <div class="row"><button data-do="brief">行动简报</button><button data-do="close" class="primary">继续</button></div>
- <p class="muted">存档仅保存在此浏览器。当前难度 · ${s.hard ? '专家' : '标准'}</p>`,
+ <button class="wide" data-do="home">保存并返回主菜单</button>
+ <p class="muted">${store.temporary ? '存档仅在当前页面保留，刷新后可能丢失。' : '存档仅保存在此浏览器。'}当前难度 · ${s.hard ? '专家' : '标准'}</p>`,
     {
       save,
+      home,
       load: () => load('manual'),
       auto: () => load('auto'),
       checkpoint: () => retry(),
@@ -778,7 +1245,7 @@ function menu() {
 }
 function confirmNew(hard) {
   dialog(
-    'MISSION 01',
+    'MISSION ' + number(s),
     hard ? '开始专家模式？' : '重新开始标准模式？',
     '<p>本次未保存的进度将丢失。' +
       (hard ? '专家模式中巡逻更快、身份更容易暴露。' : '') +
@@ -791,36 +1258,61 @@ function retry() {
   note(steps[s.stage].intro, 9)
 }
 function finish(id) {
-  const won = s.end === 'won'
+  const won = s.end === 'won',
+    late = s.end === 'late'
   hideNote()
   audio.cue(won ? 'won' : 'alarm')
   if (!won) {
+    const reason = late
+      ? picture(5) + '<p>列车已抵达终点，交接时间结束。可以回溯、重试本段或重新安排行动。</p>'
+      : picture(id) +
+        '<p>' +
+        operatives[id].name +
+        ' 被持续关注，小队已停止行动。试试等巡逻员转身，或使用技能通过。</p>'
+    const remain = history.frames[0].tick < s.tick
     dialog(
-      'MISSION 01　/　行动中断',
-      '身份暴露',
-      `
-   <div class="row">${picture(id)}<p>${operatives[id].name} 被持续关注，小队已停止行动。试试等巡逻员转身，或使用技能通过。</p></div>
-   <div class="row"><button class="primary" data-do="back">${icon('back', 16)}回溯 5 秒</button><button data-do="long">回溯 15 秒</button></div>
-   <div class="row"><button data-do="retry">重试本段</button><button data-do="restart">重新开始</button></div>`,
-      { back: () => rewind(5), long: () => rewind(15), retry, restart: () => restart() },
+      'MISSION ' + number(s) + '　/　行动中断',
+      late ? '错过交接' : '身份暴露',
+      `<div class="row">${reason}</div>
+    ${remain ? '<div class="row"><button class="primary" data-do="back">' + icon('back', 16) + '回溯 5 秒</button><button data-do="long">回溯 15 秒</button></div>' : ''}
+    <div class="row"><button data-do="retry">重试本段</button><button data-do="restart">重新开始</button></div><button data-do="home" class="wide">主菜单</button>`,
+      { back: () => rewind(5), long: () => rewind(15), retry, restart: () => restart(), home },
       true,
     )
     return
   }
   const r = report(s, ui.rewinds)
-  const bestKey = s.hard ? 'hardBest' : 'best'
-  const best = Math.max(r.total, store.read(bestKey) || 0)
-  store.write(bestKey, best)
+  const key = s.mode + (s.hard ? 'X' : '')
+  const records = store.read('records') || {}
+  const old = records[key] || {}
+  records[key] = record(s, old, r, clock(time()))
+  const { story, best } = records[key]
+  store.write('records', records)
+  store.write('resume', null)
+  store.write('auto', null)
+  const meanings = {
+    无声行动: '零警报',
+    隐秘航线: '找到情报',
+    独立证人: '收集速记稿',
+    一气呵成: '零回溯与重试',
+    争分夺秒: isClassic() ? '两分钟内' : isRail() ? '三分半内' : '五分钟内',
+  }
   dialog(
-    'MISSION COMPLETE　/　01',
-    '霓虹之下 · 行动完成',
-    `
- <div class="row"><b class="big">${r.rank}</b><span class="tag">${r.total} / 1000</span><span>个人最高　${best}</span></div>
- <p>三名队员均已安全撤离。国安小组将原始录音送交核验，澄清了峰会前的误会。教授在音轨末尾留下了第二条线索……</p>
- <div class="row"><span>用时 ${clock(time())}</span><span>警报 ${s.alarms}</span><span>回溯 / 重试 ${ui.rewinds}</span></div>
- <div class="group">${r.achievements.map(([n, ok]) => '<div class="row" style="color:' + (ok ? 'var(--a)' : '#95a7b2') + '">' + icon(ok ? 'check' : 'diamond', 17) + n + '<span>' + { 无声行动: '零警报', 隐秘航线: '找到情报', 一气呵成: '零回溯与重试', 争分夺秒: '两分钟内' }[n] + '</span></div>').join('')}</div>
- <div class="row group"><button data-do="again">再玩一次</button><button data-do="switch" class="primary">${s.hard ? '标准模式' : '挑战专家'}</button></div>`,
-    { again: () => restart(), switch: () => restart(!s.hard) },
+    'MISSION COMPLETE　/　' + number(s),
+    missionName(s) + ' · 行动完成',
+    `${isClassic() ? '' : photo(isRail() ? 3 : 1)}<div class="debrief"><section><div class="row"><b class="big">${r.rank}</b><span class="tag">${r.total} / 1000</span><span>个人最高　${best}</span></div>
+    <p>${story}</p>
+    ${isClassic() ? '' : '<div class="routeAward">' + records[key].logs[0].route + '<span>路线记录　' + progress(s.mode, records[key]) + '</span></div>'}
+    <div class="row"><span>用时 ${clock(time())}</span><span>警报 ${s.alarms}</span><span>核验失误 ${s.errors}</span><span>回溯 / 重试 ${ui.rewinds}</span></div>
+    </section><div class="group">${r.achievements.map(([n, ok]) => '<div class="row" style="color:' + (ok ? 'var(--a)' : '#95a7b2') + '">' + icon(ok ? 'check' : 'diamond', 17) + n + '<span>' + meanings[n] + '</span></div>').join('')}</div>
+    </div><div class="finishActions"><div class="row group"><button data-do="again">再玩一次</button><button data-do="switch">${s.hard ? '标准模式' : '挑战专家'}</button></div>
+    <div class="row"><button data-do="home" class="${isRail() ? 'primary' : ''}">主菜单</button>${isRail() ? '' : '<button data-do="next" class="primary">下一关 · 午夜特快　→</button>'}</div></div>`,
+    {
+      again: () => restart(),
+      switch: () => restart(!s.hard),
+      home,
+      next: () => restart(s.hard, 'rail'),
+    },
     true,
   )
 }
@@ -865,7 +1357,7 @@ function controls() {
     if (e.button !== 0) return
     let x = e.clientX,
       y = e.clientY
-    touches.set(e.pointerId, { x, y, start: { x, y } })
+    touches.set(e.pointerId, { x, y, box: e.shiftKey && !isClassic(), start: { x, y } })
     map.setPointerCapture(e.pointerId)
     if (touches.size === 2) {
       pinch = spread()
@@ -878,6 +1370,11 @@ function controls() {
       p = touches.get(e.pointerId)
     if (p) {
       if (distance(p.start, { x, y }) > 5) drag = true
+      if (drag && p.box && touches.size === 1) {
+        ui.box = { x: p.start.x, y: p.start.y, w: x - p.start.x, h: y - p.start.y }
+        drawKey = null
+        return
+      }
       if (drag) {
         ui.follow = false
         map.classList.add('dragging')
@@ -903,6 +1400,8 @@ function controls() {
     ui.pointer = ui.hoverGuard = null
   }
   map.onlostpointercapture = (e) => {
+    ui.box = null
+    drawKey = null
     touches.delete(e.pointerId)
     if (!touches.size) {
       drag = false
@@ -910,6 +1409,17 @@ function controls() {
     }
   }
   map.onpointerup = (e) => {
+    if (ui.box) {
+      const { x, y, w, h } = ui.box
+      const inside = s.team.filter((a) => {
+        const p = view.screen(a)
+        return (p.x - x) * (p.x - x - w) <= 0 && (p.y - y - 20) * (p.y - y - 20 - h) <= 0
+      })
+      ui.box = null
+      multi(inside.map((a) => a.id))
+      drawKey = null
+      return
+    }
     if (!drag && touches.has(e.pointerId)) tap(e.clientX, e.clientY, e.shiftKey)
   }
   map.oncontextmenu = (e) => {
@@ -922,6 +1432,8 @@ function controls() {
   }
   function panMini(e) {
     const r = $('mini').getBoundingClientRect()
+    ui.follow = false
+    if (isRail()) return focusCar(carOf(((e.clientX - r.left) * LENGTH) / r.width), true)
     view.target = null
     view.z = Math.max(1.5, view.z)
     view.x = ((e.clientX - r.left) * 1586) / r.width
@@ -937,7 +1449,11 @@ function controls() {
   }
   $('in').onclick = () => view.zoom(1.25)
   $('out').onclick = () => view.zoom(0.8)
-  $('center').onclick = () => view.home(s.stage)
+  $('center').onclick = () => {
+    const i = carOf(view.x)
+    view.home(s.stage)
+    if (isRail()) focusCar(i, true)
+  }
   $('pause').onclick = pause
   $('speed').onclick = () => {
     ui.speed = ui.speed === 1 ? 2 : ui.speed === 2 ? 0.5 : 1
@@ -954,7 +1470,7 @@ function controls() {
   }
   $('back').onclick = () => {
     $('rewinds').hidden = !$('rewinds').hidden
-    audio.update(s.stage === 2, frozen())
+    sceneAudio()
   }
   for (let b of $('rewinds').querySelectorAll('button')) b.onclick = () => rewind(+b.dataset.back)
   $('help').onclick = help
@@ -963,7 +1479,7 @@ function controls() {
   $('announcement').onclick = hideNote
   $('panel').oncancel = (e) => {
     e.preventDefault()
-    if (!s.end) closeDialog()
+    if (!s.end && !s.puzzle) closeDialog()
   }
   $('panel').onclick = (e) => {
     const dlg = $('panel'),
@@ -971,6 +1487,7 @@ function controls() {
     if (
       e.target === dlg &&
       !s.end &&
+      !s.puzzle &&
       (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)
     )
       closeDialog()
@@ -981,7 +1498,7 @@ function controls() {
       audio.start()
       if (!e.target.closest('#back,#rewinds')) {
         $('rewinds').hidden = true
-        audio.update(s.stage === 2, frozen())
+        sceneAudio()
       }
     },
     true,
@@ -989,17 +1506,38 @@ function controls() {
   document.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return
     if ($('panel').open) {
-      if (e.code === 'KeyR' && s.end === 'lost') rewind(5)
+      if (e.code === 'KeyD' && $('railSeek')) closeDialog()
+      if (e.code === 'KeyR' && (s.end === 'lost' || s.end === 'late')) rewind(5)
       return
     }
     audio.start()
+    if (!$('base').hidden) {
+      base.keys(e)
+      return
+    }
+    if (!isClassic() && /^Digit[456]$/.test(e.code)) {
+      e.preventDefault()
+      assign(Number(e.code.slice(-1)) - 4, e.shiftKey)
+      return
+    }
+    if (isRail() && ['ArrowLeft', 'ArrowRight'].includes(e.code)) {
+      e.preventDefault()
+      focusCar(carOf(view.target?.x ?? view.x) + (e.code === 'ArrowLeft' ? -1 : 1))
+      return
+    }
     if (forecast && ['Space', 'Escape', 'KeyP'].includes(e.code)) {
       e.preventDefault()
       stopForecast()
       return
     }
     const keys = {
+      KeyB: compare,
       KeyP: predict,
+      KeyD: showMap,
+      KeyE: showKit,
+      KeyG: () => {
+        if (!isClassic()) groups()
+      },
       Digit1: () => select(0),
       Digit2: () => select(1),
       Digit3: () => select(2),
@@ -1051,17 +1589,19 @@ function controls() {
     clearTimeout(tipTimer)
     $('tips').hidden = true
   })
+  window.addEventListener('pagehide', saveResume)
   document.addEventListener('visibilitychange', () => {
+    if (document.hidden) saveResume()
     if (document.hidden && !ui.paused && safe() && s.began != null) pause()
     previous = performance.now()
-    audio.update(s.stage === 2, frozen())
+    sceneAudio()
     if (!document.hidden) audio.start()
   })
   window.addEventListener('resize', () => {
     view.resize()
     drawKey = null
     previousMarkerKey = null
-    if (view.z === 1) view.home(s.stage)
+    if (view.z === 1 && !isRail()) view.home(s.stage)
     view.paint(forecast ? peek(0) : s, { ...ui, cones: prefs.cones, rain: prefs.rain }, 0)
     markers()
   })
@@ -1069,17 +1609,21 @@ function controls() {
 function frame(now) {
   const dt = clamp((now - previous) / 1000, 0, 0.17)
   previous = now
+  if (!$('base').hidden) {
+    requestAnimationFrame(frame)
+    return
+  }
   if (!frozen()) {
     acc += dt * ui.speed
     while (acc >= DT && !frozen()) {
       step(s)
       acc -= DT
       if (s.events.length) handleEvents()
-      if (s.tick % 8 === 0 && !s.end) history.save(s)
+      if (s.tick % 8 === 0 && !s.end && !s.puzzle) history.save(s)
     }
   }
   if (toastTime && now > toastTime) hideNote()
-  if (ui.follow && !frozen() && view.width / view.height < 1.1) {
+  if (ui.follow && !frozen() && (isRail() || view.width / view.height < 1.1)) {
     const a = s.team[ui.id],
       p = view.screen(a)
     if (a.moving && (p.x < 65 || p.x > view.width - 65 || p.y < 120 || p.y > view.height - 110))
@@ -1111,7 +1655,26 @@ function frame(now) {
 }
 async function start() {
   const images = await Promise.all(
-    ['assets/harbor.webp', 'assets/hotel.webp'].map(async (src) => {
+    [
+      'assets/harbor.webp',
+      'assets/hotel.webp',
+      'assets/station.webp',
+      'assets/night.webp',
+      'assets/car1.webp',
+      'assets/car2.webp',
+      'assets/car3.webp',
+      'assets/car4.webp',
+      'assets/cast0.webp',
+      'assets/cast1.webp',
+      'assets/cast2.webp',
+      'assets/cast3.webp',
+      'assets/cast4.webp',
+      'assets/cast5.webp',
+      'assets/cast6.webp',
+      'assets/cast7.webp',
+      'assets/roof.webp',
+      'assets/horizons.webp',
+    ].map(async (src) => {
       const img = new Image()
       img.src = src
       await img.decode()
@@ -1123,6 +1686,16 @@ async function start() {
   makeHud()
   refresh()
   controls()
+  base = setupBase({
+    store,
+    start: (mode, hard) => restart(hard, mode),
+    resume: () => load(store.read('resume') ? 'resume' : store.read('auto') ? 'auto' : 'manual'),
+    prefs,
+    persist,
+    help,
+    audio,
+  })
+  base.show()
   $('boot').hidden = true
   previous = performance.now()
   requestAnimationFrame(frame)

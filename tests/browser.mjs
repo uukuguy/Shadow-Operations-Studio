@@ -88,6 +88,8 @@ try {
     }
   }
   await p.locator('#boot').waitFor({ state: 'hidden' })
+  await click('home-choose')
+  await click('start-classic')
   await tick(800)
   await shot('opening')
   await click('pause')

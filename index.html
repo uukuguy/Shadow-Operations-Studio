@@ -6,7 +6,7 @@
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"
     />
-    <title>霓虹之下 · 暗影行动：无形战线</title>
+    <title>暗影行动：无形战线</title>
     <meta name="theme-color" content="#071419" />
     <link
       rel="icon"
@@ -15,6 +15,27 @@
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
+    <section id="base" hidden aria-label="暗影行动主菜单">
+      <canvas id="glassRain"></canvas>
+      <div id="pages"></div>
+      <div class="baseTools">
+        <button data-cmd="sound" id="musicbtn" aria-label="声音开关"></button>
+        <button data-cmd="fullscreen" id="fullbtn" aria-label="全屏切换">
+          <svg
+            width="19"
+            height="19"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+          >
+            <path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6" />
+          </svg>
+        </button>
+      </div>
+      <div class="baseFoot"><span>V 2.0.0</span><i></i><button data-cmd="credits">制作人员</button></div>
+      <div class="where"><span></span>海港市　·　22:40　/　小雨</div>
+    </section>
     <main id="game">
       <canvas id="map" aria-label="行动地图，点击地面移动队员，拖动平移"></canvas>
       <div id="shade"></div>
@@ -47,6 +68,7 @@
       </nav>
       <div id="announcement" aria-live="polite" hidden></div>
       <div id="tactical" hidden></div>
+      <button id="compare" hidden>方案对照　B</button>
       <section id="squad" aria-label="行动小队"></section>
       <section id="radar">
         <div class="readout"><span id="status"></span><span id="area"></span></div>
@@ -63,9 +85,18 @@
       <div id="hints"></div>
       <section id="forecast" hidden></section>
       <div id="tips" hidden></div>
-      <dialog id="panel"></dialog>
+      <div id="carBar" hidden></div>
+      <button
+        id="routeInfo"
+        hidden
+        aria-label="列车时刻表"
+        data-tip="预览行程、餐车开放时段和签收台位置 · D"
+      ></button
+      ><button id="district" hidden></button>
+      <div id="kit" hidden></div>
       <div id="boot"><i class="stripes"></i>暗影行动<span>载入街区…</span></div>
     </main>
+    <dialog id="panel"></dialog>
     <script type="module" src="src/main.js"></script>
   </body>
 </html>

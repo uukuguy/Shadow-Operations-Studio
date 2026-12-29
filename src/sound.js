@@ -5,19 +5,38 @@ export class Sound {
     this.options = options
     this.music = new Audio('assets/under-neon.mp3')
     this.rain = new Audio('assets/rain.mp3')
-    this.music.loop = this.rain.loop = true
+    this.street = [this.music, this.rain]
+    this.rail = [new Audio('assets/score.mp3'), new Audio('assets/train.mp3')]
+    for (const track of [...this.street, ...this.rail]) track.loop = true
     this.update(false, false)
   }
+  scene(rail) {
+    const pair = rail ? this.rail : this.street
+    if (pair[0] === this.music) return
+    this.music.pause()
+    this.rain.pause()
+    this.music = pair[0]
+    this.rain = pair[1]
+    this.update(false, true)
+    this.start()
+  }
   start() {
-    if (!this.options.sound) return
+    if (!this.options.sound || document.hidden) return
     if (!this.context && window.AudioContext) this.context = new AudioContext()
     if (this.context?.state === 'suspended') this.context.resume().catch(() => {})
     for (const track of [this.music, this.rain]) if (track.paused) track.play().catch(() => {})
   }
-  update(hotel, paused) {
+  update(hotel, paused, train = null) {
     const o = this.options
     this.music.volume = o.music * (paused ? 0.46 : 1)
-    this.rain.volume = o.effect * (hotel ? 0.08 : 1)
+    // The running gear quiets as the train brakes. The short ramp keeps
+    // stations audible without restarting either of the seamless loops.
+    let ambience = hotel ? 0.08 : 1
+    if (train) {
+      const braking = Math.max(0, Math.min(1, (train.cycle - 58) / 4, (78 - train.cycle) / 4))
+      ambience = train.tunnel ? 0.56 : 0.37 - braking * 0.32
+    }
+    this.rain.volume = o.effect * ambience
     if (!o.sound || document.hidden) {
       this.music.pause()
       this.rain.pause()

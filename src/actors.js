@@ -67,13 +67,21 @@ function umbrella(c, color, x, y, rx) {
 }
 export function actor(c, a, t, scale, stealth = false) {
   const guard = a.guard,
-    civilian = a.umbrella,
+    civilian = a.umbrella || a.civilian,
     agent = !guard && !civilian
   const woman = agent && a.id === 1,
     tech = agent && a.id === 2
   const trim = guard ? '#ff5144' : civilian ? '#e1cda0' : operatives[a.id].color
   const accent = guard ? '#b1c4d6' : tech ? '#b2a387' : woman ? '#c8bace' : '#96b4c5'
-  const cloth = guard ? '#30394a' : tech ? '#564f41' : woman ? '#3c3044' : '#223d4e'
+  const cloth = a.civilian
+    ? ['#82745e', '#476081', '#743f46', '#4e6c4b', '#866347', '#8b8883'][a.style]
+    : guard
+      ? '#30394a'
+      : tech
+        ? '#564f41'
+        : woman
+          ? '#3c3044'
+          : '#223d4e'
   const edge = guard ? '#6e8099' : tech ? '#8c8066' : woman ? '#735e78' : '#4d7487'
   const f = a.face,
     si = Math.sin(f),
@@ -171,7 +179,7 @@ export function actor(c, a, t, scale, stealth = false) {
   disk(c, upper(0, 0.1, 44.9), 5.9, 4.4, guard ? '#263345' : '#0c1420')
   disk(c, upper(0, 0.2, 46), 5.2, 3, tech ? '#3e4040' : '#253144')
   line(c, upper(-3, 0, 47), upper(2, 0, 47), 1, accent)
-  if (woman) {
+  if (woman || (a.civilian && a.style === 2)) {
     const pony = upper(0, -5, 45)
     line(c, pony, upper(1 + swing, -10, 36 + swing), 4.2, '#100f1b')
     disk(c, pony, 2.6, 2, trim)
@@ -184,7 +192,7 @@ export function actor(c, a, t, scale, stealth = false) {
     disk(c, ear, 2.1, 2.8, '#0b1220')
     disk(c, ear, 1, 1.5, trim)
   }
-  if (civilian) umbrella(c, a.umbrella, 1, -43, 17)
+  if (a.umbrella) umbrella(c, a.umbrella, 1, -43, 17)
   c.restore()
 }
 const routes = civilians.map(vertices)
@@ -210,4 +218,88 @@ export function crowd(t) {
       umbrella: colors[i],
     }
   })
+}
+
+// The campaign uses orthographic renders of the articulated cast in
+// art/ensemble.py. Each row holds two poses with eight view angles apiece.
+const dialogueActions = new Set([
+  'contact',
+  'bar',
+  'flower',
+  'interview',
+  'witness',
+  'seal',
+  'passenger',
+  'terrace',
+  'dispatch',
+  'concierge',
+  'phone',
+  'taxi',
+])
+export function character(c, a, t, u, state, images) {
+  const train = state.mode === 'rail'
+  const role = a.guard
+    ? 3
+    : a.civilian || a.umbrella
+      ? (a.cast ?? [6, 5, 6, 5, 7, 4][a.style ?? 0])
+      : a.id
+  const agent = role < 3
+  const talk = !!(a.chat || a.handover || a.talking)
+  const crouch = agent && state.team[0].active > 0
+  const task = agent && a.orders[0]
+  let pose = 0
+  if (a.moving) {
+    // Advance the gait by ground distance. A full stride is approximately
+    // three quarters of the operative's height at this camera angle.
+    const phase = ((a.stride || 0) / (train ? 2.2 : 1) / tau) % 1
+    pose = crouch ? 13 + Math.floor(phase * 8) : 1 + Math.floor(phase * 12)
+  } else if (task?.key && !task.path.length && task.work) {
+    pose = (dialogueActions.has(task.key) ? 26 : 22) + (Math.floor(t * 4) % 4)
+  } else if (crouch) pose = 21
+  else if (talk) pose = (agent ? 26 : 13) + (Math.floor(t * 3) % 4)
+  const facing = ((Math.round((a.face * 8) / tau) % 8) + 8) % 8
+  const frame = pose * 8 + facing
+  const w = 62 * u,
+    h = (w * 184) / 144
+  c.save()
+  c.translate(a.x, a.y)
+  if (a.fade != null) c.globalAlpha *= a.fade
+  oval(c, 4 * u, 1 * u, 16 * u, 5 * u, '#02060b62')
+  oval(c, 0, 0, 11 * u, 4.2 * u, '#02060ba3')
+  // Short reflections in wet pavement are clipped at the shoes.
+  if (!train && ![2, 5, 9].includes(state.stage)) {
+    c.save()
+    c.beginPath()
+    for (let j = 0; j < 9; j++)
+      c.rect((Math.sin(j * 4 + t * 3) - 10) * u, (j * 2.2 + 2) * u, 20 * u, 1.7 * u)
+    c.clip()
+    c.globalAlpha *= 0.24
+    c.scale(1, -0.6)
+    c.drawImage(
+      images[8 + role],
+      (frame % 16) * 144,
+      Math.floor(frame / 16) * 184,
+      144,
+      184,
+      -w * 0.5,
+      -h * 0.83,
+      w,
+      h,
+    )
+    c.restore()
+  }
+  // Ground contact stays fixed when zooming and when the active pose changes.
+  c.drawImage(
+    images[8 + role],
+    (frame % 16) * 144,
+    Math.floor(frame / 16) * 184,
+    144,
+    184,
+    -w * 0.5,
+    -h * 0.83,
+    w,
+    h,
+  )
+  if (a.umbrella) umbrella(c, a.umbrella, 1 * u, -52 * u, 18 * u)
+  c.restore()
 }

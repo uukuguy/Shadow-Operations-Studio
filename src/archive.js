@@ -1,0 +1,118 @@
+import { icon } from './icons.js'
+import { points } from './level.js'
+import { fact, caption } from './cases.js'
+import { endText } from './campaign.js'
+
+const photos = [
+  ['便利店外', '22:40', '伞下递来的房卡背面，记着一行被雨水浸开的时间。'],
+  ['屋顶花园', '23:18', '录音里的水声始终没停过。消失的，只有发言中的一句话。'],
+  ['夜行列车', '00:15', '教授把信封放在桌子中央。只等座位卡和行李签上的标记对上。'],
+  ['山麓晨光', '05:50', '两份签章合在一起。车窗外，海港市已经隐入晨雾。'],
+]
+export const photo = (index, full = false) =>
+  `<div class="frame frame-${index} ${full ? 'fullPhoto' : ''}" role="img" aria-label="${photos[index][0]}"><i></i><span>${photos[index][1]}　/　${photos[index][0]}</span></div>`
+// Keep best results per route separately from the twelve rotating files.
+// A replay may replace an old investigation without erasing a rare route.
+const paths = {
+  city: {
+    rows: { hotel: '正门', concierge: '礼宾通道', service: '检修入口' },
+    cols: { van: '接应车', boat: '快艇', split: '分头撤离' },
+    hint: '入口与撤离方式可以自由组合。取得航线后，试试让三人分乘两种交通工具。',
+  },
+  rail: {
+    rows: { bulletin: '站务记录', window: '观景窗' },
+    cols: { meet4: '04 车签收', meet5: '05 车签收' },
+    hint: '核实路段时有两种线索。合并签章时，可在 04 或 05 车等候列车长。',
+  },
+}
+export function progress(mode, data) {
+  const { rows, cols } = paths[mode]
+  return (
+    Object.keys(data?.routes || {}).length + ' / ' + Object.keys(rows).length * Object.keys(cols).length
+  )
+}
+function pathKey(s) {
+  if (s.mode === 'city') return [s.entry, s.exit]
+  return [s.proofSource ?? (s.found.bulletin ? 'bulletin' : 'window'), s.found.meet4 ? 'meet4' : 'meet5']
+}
+function routeTable(mode, data, activeKey) {
+  const { rows, cols, hint } = paths[mode]
+  const cells = Object.entries(rows)
+    .map(([k, label]) => {
+      const cells = Object.keys(cols)
+        .map((name) => {
+          const id = k + '-' + name
+          const best = data.routes?.[id]
+          return `<td class="${activeKey === id ? 'current' : ''}">${best ? '<b>' + best.rank + '</b> ' + best.score + '<small>' + best.time + '</small>' : '<span>—</span>'}</td>`
+        })
+        .join('')
+      return `<tr><th scope="row">${label}</th>${cells}</tr>`
+    })
+    .join('')
+  return `<details class="routeTable"><summary>路线记录　${progress(mode, data)}<span>最高分与用时</span></summary>
+  <table><thead><tr><th>${mode === 'city' ? '入口' : '线索'}</th>${Object.values(cols)
+    .map((x) => '<th>' + x + '</th>')
+    .join('')}</tr></thead><tbody>${cells}</tbody></table>
+  <p>${hint}</p></details>`
+}
+
+export function record(s, old, summary, time) {
+  const story = endText(s)
+  const best = Math.max(summary.total, old.best || 0)
+  const evidence = Object.fromEntries(
+    Object.keys(s.found)
+      .map((k) => [k, fact(s, k)])
+      .filter((e) => e[1]),
+  )
+  const clears = 1 + (old.clears || 0)
+  if (s.mode === 'classic') return { best, story, clears }
+  const [row, col] = pathKey(s),
+    key = row + '-' + col
+  const route = paths[s.mode].rows[row] + ' · ' + paths[s.mode].cols[col]
+  const result = { time, rank: summary.rank, score: summary.total }
+  const routes = { ...old.routes },
+    last = routes[key]
+  if (!last || last.score < result.score || (last.score === result.score && last.time > time))
+    routes[key] = result
+  const saved = { story, route, key, evidence, file: caption(s), ...result }
+  const previous = (old.logs || []).filter((d) => d.file !== saved.file)
+  return { best, story, clears, routes, logs: [saved, ...previous].slice(0, 12) }
+}
+export function readArchive(completed, active = 0) {
+  const archives = ['city', 'cityX', 'rail', 'railX'].flatMap((k, i) =>
+    (completed[k]?.logs || []).map((x) => ({
+      ...x,
+      group: k,
+      mission: i < 2 ? '霓虹之下' : '午夜特快',
+      difficulty: i % 2 ? '专家' : '标准',
+    })),
+  )
+  const shots = photos
+    .map(([title], i) => {
+      const open = i < 2 ? completed.city || completed.cityX : completed.rail || completed.railX
+      return open
+        ? `<button data-cmd="photo${i}" aria-label="回顾 · ${title}">${photo(i, true)}</button>`
+        : `<div class="negative">${icon('diamond', 17)}<span>完成第${i < 2 ? '一' : '二'}关解锁</span></div>`
+    })
+    .join('')
+  let html = `<div class="reel">${shots}</div>`
+  if (!archives.length)
+    return (
+      html +
+      '<p>每次完成战役任务，现场照片、行动报告和本局取得的证据都会归档。标准与专家模式分别记录。</p>'
+    )
+  const selected = archives[active] || archives[0]
+  html += `<label class="archivePick">行动报告 <select id="archiveList" aria-label="选择行动报告">${archives.map((d, i) => `<option value="${i}" ${i === active ? 'selected' : ''}>${d.mission}　·　${d.difficulty}　·　${d.file}</option>`).join('')}</select></label>`
+  html += `<div class="report"><small>${selected.route}　/　${selected.time}　/　${selected.rank}　${selected.score} 分</small><p>${selected.story}</p></div>`
+  html += routeTable(selected.group.replace('X', ''), completed[selected.group], selected.key)
+  html += `<div class="entries">${Object.entries(selected.evidence)
+    .map(
+      ([k, text]) =>
+        `<article><b>${icon('info', 15)} ${points[k]?.label || '记录'}</b>${text}</article>`,
+    )
+    .join('')}</div>`
+  return html
+}
+export function photoPage(index) {
+  return `<div class="photoView">${photo(index, true)}<p>${photos[index][2]}</p><button data-cmd="archive">返回情报档案</button></div>`
+}
