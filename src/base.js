@@ -20,9 +20,21 @@ const missions = [
     '八节车厢，三处起点。赶在终点前核实身份，完成一份双签交接单。',
     'night',
   ],
+  [
+    'tide',
+    '03',
+    '潮汐回廊',
+    '湾区海事馆　/　06:20',
+    '一张照片，两种说法。搭上转桥，借灯塔与潮尺还原科考船的航向。',
+    'tide',
+  ],
 ]
 export const avatar = (id) =>
-  '<div class="avatar ' + (id > 2 ? 'guest' : '') + '" style="--pos:' + (id % 3) * 50 + '%"></div>'
+  '<div class="avatar ' +
+  (id === 6 ? 'ocean' : id > 2 ? 'guest' : '') +
+  '" style="--pos:' +
+  (id % 3) * 50 +
+  '%"></div>'
 const cast = [
   ['青龙', '指挥官', '每天出发前会把全队的腕表校准到同一秒。在地铁广场，他能从报站声判断录音的时刻。'],
   ['白狐', '情报员', '许记者多年的朋友。善于记住谈话中的细节，负责核对酒店口供和列车座位卡。'],
@@ -34,8 +46,13 @@ const cast = [
     '主动提交可疑录音的专家。他希望带着原始文件登上午夜特快，让双方有机会了解真相。',
   ],
   ['陆遥', '列车长', '南湾线当值列车长。向乘务组提交交接单后，她将为原件签发第二份凭证。'],
+  [
+    '沈澜',
+    '海洋学家',
+    '中美联合海洋观测项目的中方首席科学家。她在科考船上守了一夜，知道露出水面的第一枚浮标有多重要。',
+  ],
 ]
-export function setupBase({ store, start, resume, prefs, persist, help, audio }) {
+export function setupBase({ store, start, resume, prefs, persist, help, audio, playDial }) {
   const root = $('base')
   let page = 'home',
     active = 0
@@ -45,7 +62,7 @@ export function setupBase({ store, start, resume, prefs, persist, help, audio })
   function render() {
     const saved = store.read('resume') || store.read('auto') || store.read('manual')
     const completed = store.read('records') || {}
-    root.querySelector('.baseFoot span').textContent = store.temporary ? '临时存档 · 仅本页' : 'V 2.0.0'
+    root.querySelector('.baseFoot span').textContent = store.temporary ? '临时存档 · 仅本页' : 'V 3.0.0'
     root.dataset.page = page
     $('musicbtn').innerHTML = icon(prefs.sound ? 'audio' : 'muted')
     let html = ''
@@ -53,6 +70,7 @@ export function setupBase({ store, start, resume, prefs, persist, help, audio })
       let links = [
         ['campaign', '开始战役', 'play'],
         ['choose', '任务选择', 'layers'],
+        ['dial', '潮汐棋局', 'compass'],
         ['agents', '特工档案', 'team'],
         ['archive', '情报档案', 'info'],
         ['challenge', '挑战模式', 'focus'],
@@ -65,12 +83,13 @@ export function setupBase({ store, start, resume, prefs, persist, help, audio })
       html = sub(
         hard ? '挑战模式' : '任务选择',
         hard ? 'EXPERT MODE' : 'MISSION SELECT',
-        `<div class="missionTiles">${missions.map(([key, no, title, loc, desc]) => `<button data-cmd="${key}" id="start-${key}" class="tile ${key}"><div class="art"><span>MISSION　${no}</span></div><div class="copy"><small>${loc}</small><h3>${title}</h3><p>${desc}</p><div><b>${hard ? '挑战专家' : '进入行动'}　→</b><small>${completed[key + (hard ? 'X' : '')]?.best ? '路线 ' + progress(key, completed[key + (hard ? 'X' : '')]) + '　最佳 ' + completed[key + (hard ? 'X' : '')].best : '未完成'}</small></div></div></button>`).join('')}</div><div class="legacy">${hard ? '巡逻更快，暴露更容易。午夜特快的交接时限缩短至 3 分 30 秒。' : '<button data-cmd="classic" id="start-classic">首版回顾　/　霓虹之下 · 短流程　↗</button>'}</div>`,
+        `<div class="missionTiles">${missions.map(([key, no, title, loc, desc]) => `<button data-cmd="${key}" id="start-${key}" class="tile ${key}"><div class="art"><span>MISSION　${no}</span></div><div class="copy"><small>${loc}</small><h3>${title}</h3><p>${desc}</p><div><b>${hard ? '挑战专家' : '进入行动'}　→</b><small>${completed[key + (hard ? 'X' : '')]?.best ? '路线 ' + progress(key, completed[key + (hard ? 'X' : '')]) + '　最佳 ' + completed[key + (hard ? 'X' : '')].best : '未完成'}</small></div></div></button>`).join('')}</div><div class="legacy">${hard ? '巡逻更快，暴露更容易。列车限时 3 分 30 秒，海事馆限时 2 分 35 秒，转桥延时次数减半。' : '<button data-cmd="classic" id="start-classic">首版回顾　/　霓虹之下 · 短流程　↗</button>'}</div>`,
       )
     } else if (page === 'agents') {
       const bios = cast.slice(0, 3)
       if (completed.city || completed.cityX) bios.push(...cast.slice(3, 5))
       if (completed.rail || completed.railX) bios.push(cast[5])
+      if (completed.tide || completed.tideX) bios.push(cast[6])
       const person = bios[active] || bios[0],
         index = cast.indexOf(person)
       html = sub(
@@ -84,7 +103,7 @@ export function setupBase({ store, start, resume, prefs, persist, help, audio })
                 .join('') +
               '</div>'
             : ''
-        }</section></div><p>完成任务可解锁联络人档案　·　${bios.length} / 6</p>`,
+        }</section></div><p>完成任务可解锁联络人档案　·　${bios.length} / 7</p>`,
       )
     } else if (page === 'archive') {
       html = sub('情报档案', 'EVIDENCE ROOM', readArchive(completed, active))
@@ -96,7 +115,7 @@ export function setupBase({ store, start, resume, prefs, persist, help, audio })
         'PREFERENCES',
         `<div class="basePrefs"><label>配乐<input type="range" min="0" max="1" step=".01" data-pref="music" value="${prefs.music}"></label><label>环境与音效<input type="range" min="0" max="1" step=".01" data-pref="effect" value="${prefs.effect}"></label>${[
           ['cones', '显示巡逻视野'],
-          ['rain', '雨滴效果'],
+          ['rain', '雨滴、波光与海鸥'],
         ]
           .map(
             ([k, n]) =>
@@ -134,12 +153,13 @@ export function setupBase({ store, start, resume, prefs, persist, help, audio })
     const key = e.target.closest('[data-cmd]')?.dataset.cmd
     if (!key) return
     audio.cue()
+    if (key === 'dial') return playDial()
     if (key === 'resume') {
       hide()
       resume()
       return
     }
-    if (['rail', 'city', 'campaign', 'classic'].includes(key)) {
+    if (['tide', 'rail', 'city', 'campaign', 'classic'].includes(key)) {
       hide()
       start(key === 'campaign' ? 'city' : key, page === 'challenge')
       return

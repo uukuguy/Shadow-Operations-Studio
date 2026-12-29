@@ -1,3 +1,4 @@
+import { coastHeading } from './coast.js'
 import { supplements } from './district.js'
 import { operatives, stationKeys, points, objectives, routeNames, steps } from './level.js'
 import { railClock, carOf, receivingDesk } from './rail.js'
@@ -60,9 +61,11 @@ export const puzzles = {
     explain: '身份已确认。还需要核实教授登车后的一段影像。',
   },
 }
-export const missionName = (s) => (s.mode === 'rail' ? '午夜特快' : '霓虹之下')
-export const number = (s) => (s.mode === 'rail' ? '02' : '01')
+export const missionName = (s) =>
+  s.mode === 'tide' ? '潮汐回廊' : s.mode === 'rail' ? '午夜特快' : '霓虹之下'
+export const number = (s) => (s.mode === 'tide' ? '03' : s.mode === 'rail' ? '02' : '01')
 export function heading(s) {
+  if (s.mode === 'tide') return coastHeading(s)
   let k = objectives(s).filter((k) => !points[k].side)
   const supply = k.map((x) => points[x].label)
   switch (s.stage) {
@@ -97,7 +100,9 @@ export function heading(s) {
       const d = receivingDesk(s)
       return [
         '白狐与墨子 · 合并签章',
-        '签收台在 0' + d.coach + ' 车　' + (d.held ? '预约 ' : '') + d.remaining + ' 秒',
+        d.both
+          ? '04、05 均可签收 · ' + d.both + ' 秒'
+          : '签收台在 0' + d.coach + ' 车　' + (d.held ? '预约 ' : '') + d.remaining + ' 秒',
       ]
     }
     case 7:
@@ -135,6 +140,8 @@ export function heading(s) {
   }
 }
 export function briefing(s) {
+  if (s.stage === 15 && s.flex)
+    return '两份签章在一秒内办妥。我已经请另一位乘务员带着印鉴到邻车。点 04 或 05 车任一会合点，就能让白狐和墨子一起赶来。'
   if (s.mode === 'city' && s.stage === 0)
     return '我是林闻川。有人剪接了中美代表闭门会谈的录音。原件在我手上，酒店还有一份备份。请你们协助核验。便利店外，撑黄伞的是许记者。'
   if (s.mode === 'city' && s.stage === 1)
@@ -160,6 +167,12 @@ export function allowedCar(s, id, x) {
   return true
 }
 export function endText(s) {
+  if (s.mode === 'tide') {
+    if (s.clue && !s.errors && !s.alarms)
+      return '同一片海 · 两份原图同时亮起。许晴带来的完整画面里，第一枚联合浮标刚刚入水。双方代表把试验的第一组观测值一同写进了公报。'
+    if (s.clue) return '画外的浮标 · 摄影师补全原图，两边一起更正图注。联合试验如期公布。'
+    return '出航 · 复拍证实船正在驶出港口。双方撤回错误图注，等待摄影师提供完整画幅。'
+  }
   if (s.mode === 'city' && supplements(s) === 4)
     return '四方印证 · 车票、换班表、采访证与全景底片补全了整夜的时间线。双方代表共同署名澄清，林教授带着原件登上了午夜特快。'
   if (s.mode !== 'rail')

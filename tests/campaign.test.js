@@ -30,7 +30,7 @@ import { proofFor, caseFile } from '../src/cases.js'
 import { advanced, endText } from '../src/campaign.js'
 import { vertices, nav, distance } from '../src/navigation.js'
 import { supplements } from '../src/district.js'
-import { takePlan, restorePlan, validPlan, timeline } from '../src/planning.js'
+import { takePlan, restorePlan, validPlan, timeline, synchronize, grade } from '../src/planning.js'
 import { itinerary } from '../src/timetable.js'
 import { record, progress } from '../src/archive.js'
 import { inhabitants } from '../src/scenery.js'
@@ -573,4 +573,41 @@ test('boarding is staggered, and a scene recovery preserves people and timing', 
   run(s, 5)
   assert.equal(inhabitants(s, railClock(s).t).filter(inCoach).length, 3)
   assert.deepEqual(inhabitants(restored, railClock(restored).t), people)
+})
+
+test('meeting within one second opens two simultaneous handover desks for 35s on the train', () => {
+  for (const hard of [false, true]) {
+    const s = rail(hard)
+    doJob(s, 'seal')
+    doJob(s, 'dispatch')
+    const source = structuredClone(s)
+    const original = takePlan(s, {})
+    const proposal = synchronize(s, original)
+    const forecast = timeline(s, proposal)
+    assert.deepEqual(s, source)
+    assert.deepEqual(takePlan(s, {}), original)
+    assert.ok(forecast.spread <= 1)
+    assert.equal(grade(forecast), '同秒双签')
+    launch(s, restorePlan(s, proposal))
+    run(s, 60)
+    assert.equal(s.stage, 15)
+    assert.equal(s.flex, 35)
+    const forecastDesks = itinerary(s).moments
+    assert.equal(forecastDesks[0].desk.both, 35)
+    assert.equal(forecastDesks[34].desk.both, 1)
+    assert.equal(forecastDesks[35].desk.both, 0)
+    const noMeeting = structuredClone(s)
+    run(noMeeting, 35)
+    assert.equal(receivingDesk(noMeeting).both, 0)
+    const which = receivingDesk(s).coach === 4 ? 'meet5' : 'meet4'
+    const start = s.tick
+    meet(s, which)
+    assert.ok((s.tick - start) * DT < 35)
+    assert.equal(s.flex, 0)
+    doJob(s, 'terrace')
+    run(s, 60)
+    assert.equal(s.end, 'won')
+    assert.ok(report(s, 0).achievements.some(([k, ok]) => k === '同秒双签' && ok))
+    assert.ok(record(s, {}, report(s, 0), s.tick * DT).logs[0].parallel)
+  }
 })

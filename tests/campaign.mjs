@@ -282,12 +282,26 @@ try {
   await click('mark-seal')
   await car(7)
   await click('mark-dispatch')
+  if (!touch) {
+    await click('syncOpen')
+    await act('autoTime')
+    assert.match(await p.locator('#syncGrade').innerText(), /同秒双签/)
+    await shot('rail-timing')
+    await act('applyTime')
+  }
   await click('predict')
   await tick(3350)
   await click('stopForecast')
   await leg(29000, '流动签收台')
   await launch()
-  await click('mark-reserve')
+  if (touch) await click('mark-reserve')
+  else {
+    await click('routeInfo')
+    assert.match(await p.locator('#forecastRail').innerText(), /04、05 车均可/)
+    await shot('parallel')
+    await act('desk')
+    await car(4)
+  }
   await click('mark-meet4')
   await tick(200)
   await shot('reunion')

@@ -55,7 +55,7 @@ try {
     if (blocked.length) failures.push([label, blocked])
     if (blocked.length || process.env.SHOTS === '1') await p.screenshot({ path: dir + label + '.png' })
   }
-  for (const mode of ['city', 'rail']) {
+  for (const mode of ['city', 'rail', 'tide']) {
     await tap('#home-choose')
     await tap('#start-' + mode)
     for (const [width, height] of sizes) {
@@ -93,6 +93,17 @@ try {
       await tap('#mark-casefile')
       await p.waitForTimeout(200)
       assert.match(await p.locator('#agent2 .state').innerText(), /待命/)
+    } else if (mode === 'tide') {
+      await tap('#routeInfo')
+      await p.locator('#tideSeek').fill('14')
+      assert.match(await p.locator('#pierClock').innerText(), /东西/)
+      await act('via1deck')
+      await act('dispatch')
+      await tap('#mark-exhibit')
+      await tap('#mark-towerLog')
+      await tap('#syncOpen')
+      await act('autoTime')
+      await act('applyTime')
     } else {
       await tap('#district')
       await tap('#panel .close')
@@ -105,7 +116,9 @@ try {
   console.log('Viewport failures', failures)
   assert.deepEqual(failures, [])
   console.log(
-    'PASS: city & train controls on ' + sizes.length + ' screen sizes, pause, groups and skills',
+    'PASS: city, train & harbour controls on ' +
+      sizes.length +
+      ' screen sizes, pause, groups and skills',
   )
 } finally {
   await browser.close()

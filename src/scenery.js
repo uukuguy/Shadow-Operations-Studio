@@ -341,6 +341,53 @@ function staffExchange(people, s) {
 
 export function inhabitants(s, t) {
   const people = []
+  if (s.tide) {
+    for (const [x, y, style, face] of [
+      [183, 526, 4, -0.6],
+      [1407, 413, 0, 2.48],
+      [372, 777, 1, 0.31],
+      [760, 152, 5, 1.7],
+      [1147, 743, 3, 2.67],
+      [1123, 761, 0, -0.35],
+    ]) {
+      people.push({ x, y, face, civilian: true, talking: true, style })
+    }
+    const routes = [
+      [
+        [0, 399, 212, 0],
+        [4, 563, 186],
+        [10, 792, 162],
+        [14, 792, 162],
+        [21, 1095, 204],
+        [25, 1246, 234, 0],
+      ],
+      [
+        [0, 274, 543, 0],
+        [5, 341, 653],
+        [13, 637, 783],
+        [18, 730, 855],
+        [22, 801, 920, 0],
+      ],
+      [
+        [0, 956, 860, 0],
+        [7, 1186, 736],
+        [10, 1186, 736],
+        [17, 1345, 521],
+        [19, 1382, 449, 0],
+      ],
+      [
+        [0, 1262, 323, 0],
+        [6, 1163, 245],
+        [13, 909, 176],
+        [16, 765, 161, 0],
+      ],
+    ]
+    for (let i = 0; i < routes.length; i++) {
+      const p = walkAlong((t + 4 + i * 4) % 27, routes[i], i + 1)
+      if (p) people.push(p)
+    }
+    return people
+  }
   if (s.mode === 'rail') {
     passengers(people, s)
     people.push({
@@ -352,6 +399,10 @@ export function inhabitants(s, t) {
       talking: s.stage === 11,
     })
     if (s.stage === 15) {
+      if (s.flex > 0) {
+        const mate = points['meet' + (receivingDesk(s).coach === 4 ? 5 : 4)]
+        people.push({ x: mate.x, y: mate.y - 25, face: 1.58, civilian: true, style: 1, talking: true })
+      }
       const p = points['meet' + receivingDesk(s).coach]
       people.push({ x: p.x, y: p.y - 26, face: 1.58, civilian: true, style: 4, talking: true })
     } else if (s.stage === 13) {

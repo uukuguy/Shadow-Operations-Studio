@@ -8,12 +8,22 @@ const photos = [
   ['屋顶花园', '23:18', '录音里的水声始终没停过。消失的，只有发言中的一句话。'],
   ['夜行列车', '00:15', '教授把信封放在桌子中央。只等座位卡和行李签上的标记对上。'],
   ['山麓晨光', '05:50', '两份签章合在一起。车窗外，海港市已经隐入晨雾。'],
+  ['海洋学家', '06:20', '镜头外的沈澜说，她还记得放下第一枚浮标时，海面上一点风都没有。'],
+  ['平潮取景', '06:28', '转桥上的相机与岸边的潮尺对上了，镜头里的灯塔回到了原来的位置。'],
+  ['完整画幅', '06:31', '船艉留下的白色尾迹一直延伸到黄色浮标。海岸在船尾的那一侧。'],
+  ['海风来信', '06:40', '船上的照片已由双方分别存档。两份说明里，船终于向着同一方向航行。'],
 ]
 export const photo = (index, full = false) =>
   `<div class="frame frame-${index} ${full ? 'fullPhoto' : ''}" role="img" aria-label="${photos[index][0]}"><i></i><span>${photos[index][1]}　/　${photos[index][0]}</span></div>`
 // Keep best results per route separately from the twelve rotating files.
 // A replay may replace an old investigation without erasing a rare route.
 const paths = {
+  tide: {
+    // The source key denotes the one omitted log in each pair.
+    rows: { exhibit: '灯塔 + 船', shipLog: '灯塔 + 馆', towerLog: '北馆 + 船' },
+    cols: { copyWest: '灯塔冲印', copyEast: '船上冲印' },
+    hint: '三组核验记录和两处冲印点可以自由组合。灯塔让最终递交的间隔增至 16 秒，科考船提供 12 秒通行协助。',
+  },
   city: {
     rows: { hotel: '正门', concierge: '礼宾通道', service: '检修入口' },
     cols: { van: '接应车', boat: '快艇', split: '分头撤离' },
@@ -32,6 +42,7 @@ export function progress(mode, data) {
   )
 }
 function pathKey(s) {
+  if (s.tide) return [s.source, s.exit]
   if (s.mode === 'city') return [s.entry, s.exit]
   return [s.proofSource ?? (s.found.bulletin ? 'bulletin' : 'window'), s.found.meet4 ? 'meet4' : 'meet5']
 }
@@ -74,25 +85,39 @@ export function record(s, old, summary, time) {
     last = routes[key]
   if (!last || last.score < result.score || (last.score === result.score && last.time > time))
     routes[key] = result
-  const saved = { story, route, key, evidence, file: caption(s), ...result }
+  const saved = {
+    story,
+    route,
+    key,
+    evidence,
+    file: caption(s),
+    ...result,
+    ...(s.tide ? { rides: s.tide.rides } : {}),
+    ...(s.parallel ? { parallel: true } : {}),
+  }
   const previous = (old.logs || []).filter((d) => d.file !== saved.file)
   return { best, story, clears, routes, logs: [saved, ...previous].slice(0, 12) }
 }
 export function readArchive(completed, active = 0) {
-  const archives = ['city', 'cityX', 'rail', 'railX'].flatMap((k, i) =>
+  const archives = ['city', 'cityX', 'rail', 'railX', 'tide', 'tideX'].flatMap((k, i) =>
     (completed[k]?.logs || []).map((x) => ({
       ...x,
       group: k,
-      mission: i < 2 ? '霓虹之下' : '午夜特快',
+      mission: i < 2 ? '霓虹之下' : i < 4 ? '午夜特快' : '潮汐回廊',
       difficulty: i % 2 ? '专家' : '标准',
     })),
   )
   const shots = photos
     .map(([title], i) => {
-      const open = i < 2 ? completed.city || completed.cityX : completed.rail || completed.railX
+      const open =
+        i < 2
+          ? completed.city || completed.cityX
+          : i < 4
+            ? completed.rail || completed.railX
+            : completed.tide || completed.tideX
       return open
         ? `<button data-cmd="photo${i}" aria-label="回顾 · ${title}">${photo(i, true)}</button>`
-        : `<div class="negative">${icon('diamond', 17)}<span>完成第${i < 2 ? '一' : '二'}关解锁</span></div>`
+        : `<div class="negative">${icon('diamond', 17)}<span>完成第${i < 2 ? '一' : i < 4 ? '二' : '三'}关解锁</span></div>`
     })
     .join('')
   let html = `<div class="reel">${shots}</div>`
@@ -103,7 +128,7 @@ export function readArchive(completed, active = 0) {
     )
   const selected = archives[active] || archives[0]
   html += `<label class="archivePick">行动报告 <select id="archiveList" aria-label="选择行动报告">${archives.map((d, i) => `<option value="${i}" ${i === active ? 'selected' : ''}>${d.mission}　·　${d.difficulty}　·　${d.file}</option>`).join('')}</select></label>`
-  html += `<div class="report"><small>${selected.route}　/　${selected.time}　/　${selected.rank}　${selected.score} 分</small><p>${selected.story}</p></div>`
+  html += `<div class="report"><small>${selected.route}　/　${selected.time}　/　${selected.rank}　${selected.score} 分${selected.rides != null ? ' · 登桥 ' + selected.rides + ' 次' : selected.parallel ? ' · 同秒双签' : ''}</small><p>${selected.story}</p></div>`
   html += routeTable(selected.group.replace('X', ''), completed[selected.group], selected.key)
   html += `<div class="entries">${Object.entries(selected.evidence)
     .map(

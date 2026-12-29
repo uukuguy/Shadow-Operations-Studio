@@ -214,6 +214,7 @@ export function receivingDesk(s, ahead = 0) {
   const held = s.reservation > ahead + 1e-7
   return {
     coach: held || observation ? 4 : 5,
+    both: s.stage === 15 ? Math.max(0, Math.ceil((s.flex || 0) - ahead - 1e-7)) : 0,
     remaining: Math.ceil(held ? s.reservation - ahead - 1e-7 : stopIn),
     held,
   }

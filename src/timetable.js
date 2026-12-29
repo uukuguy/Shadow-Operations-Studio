@@ -21,7 +21,13 @@ export function itinerary(s) {
               ? ['山麓', 'hills']
               : ['夜行', 'river'],
       clock.dining ? ['营业', 'open'] : ['休息', 'closed'],
-      desk.held ? ['预约 04', 'booked'] : desk.coach === 4 ? ['04', 'four'] : ['05', 'five'],
+      desk.both
+        ? ['04 + 05', 'open']
+        : desk.held
+          ? ['预约 04', 'booked']
+          : desk.coach === 4
+            ? ['04', 'four']
+            : ['05', 'five'],
     ]
     labels.forEach(([label, key], j) => {
       const prev = lanes[j].at(-1)
@@ -72,7 +78,7 @@ export function trainSchedule(s, dialog, locate) {
     const change = (inSec, label) =>
       inSec < c.left ? '　·　' + inSec + ' 秒后' + label : '　·　直至终点'
     field('forecastRail').innerHTML =
-      `<b>${c.label}${c.tunnel ? '　/　视距减半' : c.stop ? '　/　视距缩短' : ''}</b><div>03 餐车　${c.dining ? '营业中' : '休息中'}${change(c.mealChange, c.dining ? '休息' : '营业')}</div><div>签收台　0${desk} 车${d.held ? '（已预约）' : ''}${change(d.remaining, d.held ? '预约结束' : '换车')}</div>`
+      `<b>${c.label}${c.tunnel ? '　/　视距减半' : c.stop ? '　/　视距缩短' : ''}</b><div>03 餐车　${c.dining ? '营业中' : '休息中'}${change(c.mealChange, c.dining ? '休息' : '营业')}</div><div>签收台　${d.both ? '04、05 车均可 · ' + d.both + ' 秒' : '0' + desk + ' 车' + (d.held ? '（已预约）' : '') + change(d.remaining, d.held ? '预约结束' : '换车')}</div>`
     field('locateDesk').textContent = '定位 0' + desk + ' 车'
   }
   field('railSeek').oninput = preview

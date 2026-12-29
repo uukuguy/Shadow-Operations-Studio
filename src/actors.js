@@ -235,6 +235,14 @@ const dialogueActions = new Set([
   'concierge',
   'phone',
   'taxi',
+  'wideShot',
+  'towerLog',
+  'shipLog',
+  'copyEast',
+  'copyWest',
+  'signFox',
+  'signMo',
+  'sendBoat',
 ])
 export function character(c, a, t, u, state, images) {
   const train = state.mode === 'rail'
@@ -267,7 +275,23 @@ export function character(c, a, t, u, state, images) {
   oval(c, 4 * u, 1 * u, 16 * u, 5 * u, '#02060b62')
   oval(c, 0, 0, 11 * u, 4.2 * u, '#02060ba3')
   // Short reflections in wet pavement are clipped at the shoes.
-  if (!train && ![2, 5, 9].includes(state.stage)) {
+  if (state.tide) {
+    c.save()
+    c.globalAlpha *= 0.19
+    c.transform(1, 0, -0.55, -0.42, 0, 0)
+    c.drawImage(
+      images[8 + role],
+      (frame % 16) * 144,
+      Math.floor(frame / 16) * 184,
+      144,
+      184,
+      -w * 0.5,
+      -h * 0.83,
+      w,
+      h,
+    )
+    c.restore()
+  } else if (!train && ![2, 5, 9].includes(state.stage)) {
     c.save()
     c.beginPath()
     for (let j = 0; j < 9; j++)

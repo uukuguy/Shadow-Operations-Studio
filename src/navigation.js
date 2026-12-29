@@ -1,3 +1,4 @@
+import { shore } from './tide.js'
 import { trainNav } from './rail.js'
 import { W, H, outdoor, indoor, station, roof, atHotel, atPlaza } from './level.js'
 export const distance = (a, b) => Math.hypot(b.x - a.x, b.y - a.y)
@@ -162,6 +163,7 @@ export class Navigation {
 }
 const cache = []
 export function nav(stage) {
+  if (stage >= 16) return (cache[4] ??= new Navigation(shore))
   if (stage >= 10) return trainNav
   const i = stage === 6 ? 3 : atPlaza(stage) ? 2 : +atHotel(stage)
   return (cache[i] ??= new Navigation(i === 3 ? roof : i === 2 ? station : i ? indoor : outdoor))

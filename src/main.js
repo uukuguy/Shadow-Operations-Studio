@@ -1,4 +1,16 @@
-import { takePlan, validPlan, restorePlan, choosePlan } from './planning.js'
+import { trainer } from './trainer.js'
+import { bridgeClock, clearOrders, rideLabel } from './tide.js'
+import { bridgePanel } from './pier.js'
+import { opticalPrint } from './print.js'
+import {
+  takePlan,
+  validPlan,
+  restorePlan,
+  choosePlan,
+  synchronizer,
+  timeline,
+  danger,
+} from './planning.js'
 import { photo, record, progress } from './archive.js'
 import { districtPanel, districtBadge } from './district.js'
 import { syncPanel } from './align.js'
@@ -8,7 +20,7 @@ import { advanced, missionName, number, heading, allowedCar } from './campaign.j
 import { transmission, inquiry, dossier, kitPanel, markerTip, railButtons } from './dispatch.js'
 import { receivingDesk, railClock, carOf, CAR, LENGTH, cars } from './rail.js'
 import { trainSchedule } from './timetable.js'
-import { atHotel, operatives, points, objectives, steps } from './level.js'
+import { atHotel, operatives, points, objectives, steps, W, H } from './level.js'
 import { nav, clamp, distance } from './navigation.js'
 import {
   boost,
@@ -56,6 +68,7 @@ let s = initial(),
   checkpoint = structuredClone(s)
 let previousMarkerKey, drawKey
 let base,
+  drills,
   view,
   previous = performance.now(),
   acc = 0,
@@ -66,7 +79,7 @@ let base,
 const clock = (t) =>
   [Math.floor(t / 60), Math.floor(t % 60)].map((n) => String(n).padStart(2, '0')).join(':')
 const time = () => (s.began == null ? 0 : (s.tick - s.began) * DT)
-const safe = () => !s.end && !s.puzzle && $('base').hidden && !$('panel').open
+const safe = () => !drills?.active && !s.end && !s.puzzle && $('base').hidden && !$('panel').open
 const frozen = () => ui.paused || !safe() || !$('rewinds').hidden
 
 const picture = avatar
@@ -75,6 +88,7 @@ const active = () => s.team.filter((a) => !a.gone && (ui.all || (ui.subset || [u
 const isRail = () => s.mode === 'rail'
 const isClassic = () => s.mode === 'classic'
 function sceneAudio() {
+  if (drills?.active) return audio.update(false, false)
   audio.update(
     atHotel(s.stage) && $('base').hidden,
     $('base').hidden && frozen(),
@@ -140,6 +154,20 @@ function stopForecast() {
   $('game').classList.remove('forecast')
   $('forecast').hidden = true
 }
+function applyDraft(p) {
+  ui.plans = restorePlan(s, p)
+  closeDialog()
+  refresh()
+  saveResume()
+  note('已更新部署，按同步执行开始。', 2)
+}
+function schedule() {
+  if (isClassic() || !safe()) return
+  stopForecast()
+  if (!ui.paused) pause()
+  hideNote()
+  synchronizer(s, ui.plans, dialog, applyDraft)
+}
 function compare() {
   if (!ui.paused || isClassic()) return
   stopForecast()
@@ -186,7 +214,7 @@ function predict() {
         : end === 'won'
           ? '行动成功'
           : end === 'late'
-            ? '错过终点'
+            ? '错过时限'
             : end === 'lost'
               ? '行动中断'
               : forecast.missed.length
@@ -237,6 +265,7 @@ function refresh() {
   if (!view) return
   ui.selected = active().map((a) => a.id)
   $('game').classList.toggle('rail', isRail())
+  $('game').classList.toggle('pier', !!s.tide)
   $('game').classList.toggle('isPaused', ui.paused)
   $('brief').querySelector('strong').textContent = missionName(s)
   $('brief').querySelector('.eyebrow').innerHTML = '<i class="stripes"></i>MISSION ' + number(s)
@@ -244,17 +273,22 @@ function refresh() {
   if (!isClassic()) {
     const count = Object.keys(ui.plans).filter((k) => k.includes('.')).length
     $('kit').innerHTML =
-      `<button id="kitOpen" data-tip="切换队员与规划技能 · E">${icon('layers', 15)}${operatives[ui.id].name}技能${count ? ' +' + count : '　E'}</button><button id="teamOpen" data-tip="多选队员与编组 · G">${icon('team', 15)}编组${ui.selected.length > 1 ? ' ' + ui.selected.length : ''}</button>`
+      `<button id="kitOpen" data-tip="切换队员与规划技能 · E">${icon('layers', 15)}${operatives[ui.id].name}技能${count ? ' +' + count : '　E'}</button><button id="teamOpen" data-tip="多选队员与编组 · G">${icon('team', 15)}编组${ui.selected.length > 1 ? ' ' + ui.selected.length : ''}</button><button id="syncOpen" data-tip="协同时间轴 · T，调整出发时间与自动对时">${icon('clock', 15)}协同　T</button>`
     $('kitOpen').onclick = showKit
     $('teamOpen').onclick = groups
+    $('syncOpen').onclick = schedule
   }
   $('carBar').hidden = !isRail()
   $('routeInfo').onclick = showMap
+  $('routeInfo').ariaLabel = s.tide ? '转桥调度' : '列车时刻表'
+  $('routeInfo').dataset.tip = s.tide
+    ? '查看潮位与桥向，指定队员走桥或沿岸，申请转桥延时 · D'
+    : '预览行程、餐车开放时段和签收台位置 · D'
   $('district').hidden = s.mode !== 'city'
   $('district').onclick = () =>
     s.returnTo ? transfer(s.returnTo.stage) : districtPanel(s, dialog, transfer)
   $('district').dataset.tip = '城市区域地图 · D'
-  $('timer').title = isRail() ? '距离终点站' : '行动时间'
+  $('timer').title = s.tide ? '距渡船开航' : isRail() ? '距离终点站' : '行动时间'
   $('pause').innerHTML = icon(ui.paused ? 'play' : 'pause', 16)
   $('pause').dataset.tip = ui.paused ? '同步执行 · 空格' : '战术暂停 · 空格'
   $('pause').ariaLabel = ui.paused ? '同步执行' : '战术暂停'
@@ -267,12 +301,12 @@ function refresh() {
   const delay = s.team[ui.id].delay
   $('tactical').innerHTML =
     '<b>战术暂停</b><button id="delay">延迟 ' +
-    Math.ceil(delay) +
+    Number(delay.toFixed(1)) +
     's</button><button id="append" class="' +
     (ui.append ? 'active' : '') +
     '">追加路线</button><button id="cancel">清除指令</button>'
   $('delay').onclick = () => {
-    let d = (Math.ceil(delay) + 1) % 6
+    const d = delay >= 5 ? 0 : Math.floor(delay) + 1
     for (let a of active()) a.delay = d
     refresh()
   }
@@ -314,12 +348,39 @@ function refresh() {
   if ($('single')) $('single').onclick = group
   sceneAudio()
   updateHud()
+  updateWarning()
+}
+// Only evaluate orders when the player changes a paused plan. Forecasting
+// a short branch here has no effect on the clock or the saved A/B versions.
+function updateWarning(teaching = false) {
+  const button = $('predict')
+  if (isClassic() || !ui.paused || !button || s.end || s.puzzle || !$('syncOpen')) return
+  const moving = s.team.filter((a) => a.orders.length)
+  const t = moving.length ? timeline(s, takePlan(s, ui.plans), 12) : null
+  const risk = !!(t && danger(t))
+  for (const el of [button, $('syncOpen')]) el.classList.toggle('caution', risk)
+  button.dataset.tip = risk
+    ? '预演中出现风险。查看红色区域或打开协同时间轴。'
+    : '预演接下来 12 秒的行动 · P'
+  button.ariaLabel = risk ? '预演 · 发现风险' : '路线预演'
+  if (
+    teaching &&
+    s.stage === 16 &&
+    s.edition === 0 &&
+    s.stageTick === 0 &&
+    moving.length === 2 &&
+    risk
+  ) {
+    note('当前路线有风险。点「协同」试试自动对时，或安排青龙静默行军。', 5)
+  }
 }
 function updateHud() {
   const done = s.team.filter((a) => a.gone).length
   const rail = isRail() ? railClock(s) : null
-  const tick = clock(rail ? Math.ceil(rail.left) : time())
-  $('timer').classList.toggle('urgent', !!rail && rail.left < 45)
+  const coast = s.tide ? bridgeClock(s) : null
+  const timed = rail || coast
+  const tick = clock(timed ? Math.ceil(timed.left) : time())
+  $('timer').classList.toggle('urgent', !!timed && timed.left < 45)
   if ($('timer').textContent !== tick) $('timer').textContent = tick
   const risk = Math.max(...s.team.filter((a) => !a.gone).map((a) => a.risk), 0)
   let status =
@@ -338,7 +399,13 @@ function updateHud() {
     Math.ceil(s.window),
     Math.ceil(s.sealTime),
     Math.ceil(s.reservation),
-    Math.ceil(s.sync),
+    Math.ceil(s.sync * 10),
+    Math.ceil(s.flex || 0),
+    coast?.next,
+    coast?.label,
+    coast?.tideNext,
+    coast?.flat,
+    coast?.locked,
     rail?.label,
     rail?.next,
     rail?.mealChange,
@@ -355,12 +422,19 @@ function updateHud() {
       railButtons(s, $('carBar'), focusCar, carOf(view.x))
       const desk = receivingDesk(s)
       const label =
-        s.stage === 15
-          ? '签收台 0' + desk.coach + ' 车 · ' + desk.remaining + 's'
-          : rail.label + ' · ' + rail.next + 's'
+        s.stage === 15 && s.flex
+          ? '双签收 · ' + Math.ceil(s.flex) + 's'
+          : s.stage === 15
+            ? '签收台 0' + desk.coach + ' 车 · ' + desk.remaining + 's'
+            : rail.label + ' · ' + rail.next + 's'
       $('routeInfo').innerHTML = icon('clock', 14) + '<span>时刻表</span>' + label
     }
-    $('routeInfo').hidden = !rail
+    if (coast) {
+      const h = s.tide.booked ? '已延时' : coast.locked ? '延时中' : '转桥'
+      $('routeInfo').innerHTML =
+        icon('clock', 14) + '<span>' + h + '</span>' + coast.label + ' ' + coast.next + 's'
+    }
+    $('routeInfo').hidden = !timed
     let title = [
       steps[0].hint,
       steps[1].hint,
@@ -461,7 +535,8 @@ function updateHud() {
                       ? '留守'
                       : ''
     const state = member.querySelector('.state')
-    if (state.textContent !== label) state.textContent = label
+    const now = (s.tide && !a.alert && !a.risk && rideLabel(a)) || label
+    if (state.textContent !== now) state.textContent = now
     let text = a.gone
       ? '已撤离'
       : ui.plans[i]
@@ -565,6 +640,12 @@ function markers() {
   }
 }
 function showMap() {
+  if (s.tide) {
+    stopForecast()
+    if (!ui.paused) pause()
+    hideNote()
+    return bridgePanel(s, ui.plans, dialog, applyDraft)
+  }
   if (isRail())
     return trainSchedule(s, dialog, (i) => {
       closeDialog()
@@ -721,8 +802,7 @@ function cancel() {
   if (ui.aim) ui.aim = false
   else
     for (let a of active()) {
-      a.orders = []
-      a.delay = 0
+      clearOrders(a)
       delete ui.plans[a.id]
       for (let i = 0; i < 3; i++) delete ui.plans[a.id + '.' + i]
     }
@@ -780,6 +860,7 @@ function command(p, key, shift = false) {
     return
   }
   if (key && points[key].paired) multi([1, 2])
+  if (key && points[key].relay) multi([0, points[key].relay])
   if (
     key &&
     points[key].who != null &&
@@ -800,12 +881,14 @@ function command(p, key, shift = false) {
     }
   }
   const keepWitness = ['dispatch', 'fixture'].includes(key) && s.team[2].orders[0]?.key === 'passenger'
+  const keepPhoto =
+    key && key !== 'wideShot' && s.tide && active().some((a) => a.orders[0]?.key === 'wideShot')
   const add = shift || ui.append || keepWitness
   let ok = 0
   for (let a of active()) {
     const dest =
       ui.selected.length > 1 && !key ? { x: p.x + (a.id - 1) * 37, y: p.y + Math.abs(a.id - 1) * 26 } : p
-    if (order(s, a.id, dest, key, add)) ok++
+    if (order(s, a.id, dest, key, add || !!(keepPhoto && a.orders[0]?.key === 'wideShot'))) ok++
   }
   if (!ok) {
     note(
@@ -823,12 +906,23 @@ function command(p, key, shift = false) {
   audio.cue('move')
 
   if (key && points[key].paired) note('白狐与墨子会在 0' + points[key].desk + ' 车等候签收。', 3, 5)
+  if (key && points[key].relay)
+    note(
+      '青龙与' +
+        operatives[points[key].relay].name +
+        '会在' +
+        (key === 'copyEast' ? '科考船' : '灯塔') +
+        '会合冲印。',
+      3,
+    )
+  if (keepPhoto) note('队员将先完成摄影师访谈，再继续执行。', 2.6)
   if (keepWitness) note('墨子会先完成乘客问询，再执行新指令。可以清除指令改派。', 4, 2)
   if (ui.paused && s.stage === 2 && key && s.team.filter((a) => a.orders.length).length === 1)
     note('切换另一名队员，分别安排钢琴和前台的行动。', 3)
   if ((key === 'van' || key === 'boat') && !ui.all)
     note('每名队员都要撤离。暂停后可全选队员，再点击撤离点。', 3.5)
   updateHud()
+  updateWarning(true)
 }
 function pause() {
   if (forecast) {
@@ -847,7 +941,7 @@ function pause() {
     ui.plans = {}
     hideNote()
     if (missed.length) note('有技能未生效，请检查巡逻员距离或诱饵位置。', 3)
-    if (isRail()) startClock()
+    if (isRail() || s.tide) startClock()
   }
   audio.cue()
   refresh()
@@ -893,7 +987,7 @@ function snapshot() {
   }
 }
 function saveResume() {
-  if (!s.end && $('base').hidden) store.write('resume', snapshot())
+  if (!drills?.active && !s.end && $('base').hidden) store.write('resume', snapshot())
 }
 function home() {
   saveResume()
@@ -901,7 +995,7 @@ function home() {
   hideNote()
   stopForecast()
   base.show()
-  audio.scene(false)
+  audio.scene('city')
   sceneAudio()
 }
 function launchScene(explanation) {
@@ -910,6 +1004,19 @@ function launchScene(explanation) {
 }
 function askEvidence(wrong = false) {
   hideNote()
+  if (s.puzzle === 'lens')
+    return opticalPrint(
+      s,
+      dialog,
+      (id) => {
+        if (answer(s, id)) {
+          closeDialog()
+          handleEvents('浮标在白浪末端，灯塔在船艉一侧。照片拍到的是科考船出航。')
+        } else askEvidence(true)
+      },
+      home,
+      wrong,
+    )
   if (s.puzzle === 'align')
     return syncPanel(
       s,
@@ -954,6 +1061,7 @@ function nextStage(explanation) {
   ui.lastGuide = null
   if (view.width / view.height < 1 && s.stage === 1) view.focus(points.hotel)
   ui.aim = ui.all = ui.append = false
+  ui.reference = null
   ui.plans = {}
   if (!isClassic() || s.stage >= 2) {
     ui.id = isRail() && [10, 12].includes(s.stage) ? 1 : 0
@@ -1008,6 +1116,8 @@ function handleEvents(explanation) {
       note('预约已结束，列车长恢复轮值。可重新预约，或按 D 查看时刻表。', 4, 5)
     if (e.type === 'sealExpired')
       note('签章已过期。请重新安排两人，在 25 秒内完成两处签章。', 5, 5, true)
+    if (e.type === 'coastExpired') note('递交超时，两处已经重开。按 T 对时后再试。', 4, 6, true)
+    if (e.type === 'flexExpired') note('联合签收结束，列车长恢复轮值。', 3, 5)
     if (e.type === 'late') finish()
     if (e.type === 'clue') {
       audio.cue('stage')
@@ -1049,7 +1159,7 @@ function restore(snapshot, rewinds = 0, checkpointState = snapshot, rewound = fa
   closeDialog()
   $('rewinds').hidden = true
   s = structuredClone(snapshot)
-  audio.scene(isRail())
+  audio.scene(s.mode)
   s.events = []
   if (!rewound) {
     history.reset(s)
@@ -1167,7 +1277,7 @@ function help() {
  <p>点击头像或按 <b>1 / 2 / 3</b> 切换队员。点击地面移动，点击<b style="color:var(--b)">金色标记</b>自动前往并互动。按 <b>A</b> 全选。点击左上角任务可定位目标。</p>
  <p>避开<b style="color:var(--danger)">红色视野</b>。暴露条满后仍被注视将中断任务。离开视野可降低关注度。按 <b>Tab</b> 查看遮挡和巡逻路线，<b>R</b> 打开回溯。</p>
  <p><b>空格</b> 暂停，分别给队员下令，点击预演或按 P 查看接下来 12 秒，再按空格同步执行。暂停时可设置 0–5 秒出发延迟。按住 <b>Shift</b> 追加路点，右键或 <b>X</b> 清除指令。</p>
- ${!isClassic() || !$('base').hidden ? '<p><b>E</b> 打开队员技能，<b>G</b> 打开编组。Shift 拖动框选，Shift + 4 / 5 / 6 保存选择，按相应数字键调出。按 B 保留方案，改好再按 B 对照。D 打开区域地图或列车时刻表。列车上用左右方向键切换车厢。点击有专属分工的标记会自动选人。</p>' : ''}
+ ${!isClassic() || !$('base').hidden ? '<p><b>E</b> 打开队员技能，<b>G</b> 打开编组。Shift 拖动框选，Shift + 4 / 5 / 6 保存选择，按相应数字键调出。按 T 打开协同时间轴，延迟最多 45 秒，可自动对时。按 B 保留方案，改好再按 B 对照。D 打开区域地图、列车时刻表或转桥调度。列车上用左右方向键切换车厢。点击有专属分工的标记会自动选人。</p>' : ''}
  <div class="group">${operatives.map((a, i) => '<div class="row">' + picture(i) + '<div><b style="color:' + a.color + '">' + a.name + ' · ' + a.skill + '</b><br>' + a.info + '</div></div>').join('')}</div>
  <p class="muted">点击技能按钮或按 Q 施放。拖动平移，双指或滚轮缩放，双击头像定位。F 切换速度，M 静音，Esc 打开菜单。<br>建议横屏游玩。</p>
  <div class="row">${$('base').hidden ? '<button data-do="brief">行动简报</button>' : ''}<button class="primary" data-do="close">知道了</button></div>`,
@@ -1264,7 +1374,9 @@ function finish(id) {
   audio.cue(won ? 'won' : 'alarm')
   if (!won) {
     const reason = late
-      ? picture(5) + '<p>列车已抵达终点，交接时间结束。可以回溯、重试本段或重新安排行动。</p>'
+      ? s.tide
+        ? picture(6) + '<p>渡船已经离港，本次递交结束。可回溯或重试本段。</p>'
+        : picture(5) + '<p>列车已抵达终点，交接时间结束。可以回溯、重试本段或重新安排行动。</p>'
       : picture(id) +
         '<p>' +
         operatives[id].name +
@@ -1294,24 +1406,30 @@ function finish(id) {
     无声行动: '零警报',
     隐秘航线: '找到情报',
     独立证人: '收集速记稿',
+    同秒双签: '签章相隔不超过 1 秒',
+    完整画幅: '找到摄影师',
     一气呵成: '零回溯与重试',
-    争分夺秒: isClassic() ? '两分钟内' : isRail() ? '三分半内' : '五分钟内',
+    争分夺秒: s.tide ? '2 分 35 秒内' : isClassic() ? '两分钟内' : isRail() ? '三分半内' : '五分钟内',
   }
   dialog(
     'MISSION COMPLETE　/　' + number(s),
     missionName(s) + ' · 行动完成',
-    `${isClassic() ? '' : photo(isRail() ? 3 : 1)}<div class="debrief"><section><div class="row"><b class="big">${r.rank}</b><span class="tag">${r.total} / 1000</span><span>个人最高　${best}</span></div>
+    `${isClassic() ? '' : photo(s.tide ? 7 : isRail() ? 3 : 1)}<div class="debrief"><section><div class="row"><b class="big">${r.rank}</b><span class="tag">${r.total} / 1000</span><span>个人最高　${best}</span></div>
     <p>${story}</p>
     ${isClassic() ? '' : '<div class="routeAward">' + records[key].logs[0].route + '<span>路线记录　' + progress(s.mode, records[key]) + '</span></div>'}
     <div class="row"><span>用时 ${clock(time())}</span><span>警报 ${s.alarms}</span><span>核验失误 ${s.errors}</span><span>回溯 / 重试 ${ui.rewinds}</span></div>
     </section><div class="group">${r.achievements.map(([n, ok]) => '<div class="row" style="color:' + (ok ? 'var(--a)' : '#95a7b2') + '">' + icon(ok ? 'check' : 'diamond', 17) + n + '<span>' + meanings[n] + '</span></div>').join('')}</div>
     </div><div class="finishActions"><div class="row group"><button data-do="again">再玩一次</button><button data-do="switch">${s.hard ? '标准模式' : '挑战专家'}</button></div>
-    <div class="row"><button data-do="home" class="${isRail() ? 'primary' : ''}">主菜单</button>${isRail() ? '' : '<button data-do="next" class="primary">下一关 · 午夜特快　→</button>'}</div></div>`,
+    <div class="row"><button data-do="home">主菜单</button>${s.tide ? '<button data-do="dial" class="primary">潮汐棋局　→</button>' : '<button data-do="next" class="primary">下一关 · ' + (isRail() ? '潮汐回廊' : '午夜特快') + '　→</button>'}</div></div>`,
     {
       again: () => restart(),
       switch: () => restart(!s.hard),
       home,
-      next: () => restart(s.hard, 'rail'),
+      next: () => restart(s.hard, isRail() ? 'tide' : 'rail'),
+      dial: () => {
+        closeDialog()
+        drills.show()
+      },
     },
     true,
   )
@@ -1322,6 +1440,10 @@ function tap(x, y, append) {
     return
   }
   const p = view.toWorld(x, y)
+  if (s.tide && (p.x < 0 || p.x > W || p.y < 0 || p.y > H)) {
+    if (!ui.aim) showMap()
+    return
+  }
   if (ui.aim) {
     command(p)
     return
@@ -1505,8 +1627,13 @@ function controls() {
   )
   document.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return
+    if (drills?.active) return drills.keys(e)
     if ($('panel').open) {
-      if (e.code === 'KeyD' && $('railSeek')) closeDialog()
+      if (
+        (e.code === 'KeyD' && ($('railSeek') || $('tideSeek'))) ||
+        (e.code === 'KeyT' && $('syncClock'))
+      )
+        closeDialog()
       if (e.code === 'KeyR' && (s.end === 'lost' || s.end === 'late')) rewind(5)
       return
     }
@@ -1532,6 +1659,7 @@ function controls() {
     }
     const keys = {
       KeyB: compare,
+      KeyT: schedule,
       KeyP: predict,
       KeyD: showMap,
       KeyE: showKit,
@@ -1609,7 +1737,7 @@ function controls() {
 function frame(now) {
   const dt = clamp((now - previous) / 1000, 0, 0.17)
   previous = now
-  if (!$('base').hidden) {
+  if (drills?.active || !$('base').hidden) {
     requestAnimationFrame(frame)
     return
   }
@@ -1674,6 +1802,7 @@ async function start() {
       'assets/cast7.webp',
       'assets/roof.webp',
       'assets/horizons.webp',
+      'assets/tide.webp',
     ].map(async (src) => {
       const img = new Image()
       img.src = src
@@ -1686,8 +1815,19 @@ async function start() {
   makeHud()
   refresh()
   controls()
+  drills = trainer({
+    audio,
+    prefs,
+    store,
+    leave: () => {
+      base.show()
+      audio.scene('city')
+      sceneAudio()
+    },
+  })
   base = setupBase({
     store,
+    playDial: () => drills.show(),
     start: (mode, hard) => restart(hard, mode),
     resume: () => load(store.read('resume') ? 'resume' : store.read('auto') ? 'auto' : 'manual'),
     prefs,

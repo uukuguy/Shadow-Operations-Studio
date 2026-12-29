@@ -2816,3 +2816,1773 @@ dialog:has(#railChart) {
     padding-block: 4px;
   }
 }
+
+/* First light · third chapter and the tidal observatory */
+.tile.tide .art {
+  background-image: linear-gradient(0deg, #081721, transparent 46%), url(assets/dawn.webp);
+  background-size:
+    cover,
+    200% 200%;
+  background-position:
+    center,
+    left bottom;
+}
+.avatar.ocean {
+  background: url(assets/dawn.webp) 17% top / 326% auto no-repeat;
+}
+.frame-4 i,
+.frame-5 i,
+.frame-6 i,
+.frame-7 i {
+  background-image: url(assets/dawn.webp);
+}
+.frame-4 i {
+  background-position: left top;
+  transform: translateY(-34%);
+}
+.frame-5 i {
+  background-position: right top;
+  transform: translateY(-34%);
+}
+.frame-6 i {
+  background-position: left bottom;
+}
+.frame-7 i {
+  background-position: right bottom;
+  transform: translateY(-36%);
+}
+@media (min-width: 761px) {
+  .catalog:has(.missionTiles) {
+    width: min(1130px, 89vw);
+  }
+  .missionTiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: clamp(12px, 1.38vw, 22px);
+  }
+  .catalog .tile {
+    display: grid;
+    grid-template-rows: auto 1fr;
+  }
+  .tile .art {
+    height: min(20vw, 26vh, 238px);
+  }
+  .tile .copy {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 9px clamp(13px, 1.52vw, 25px) 19px;
+  }
+  .tile .copy p {
+    font-size: 14px;
+    margin: 4px 0 18px;
+  }
+  .tile .copy div {
+    margin-top: auto;
+    width: 100%;
+    gap: 6px;
+    flex-wrap: wrap;
+    font-size: 14px;
+  }
+  .tile .copy div small {
+    font-size: 11px;
+    letter-spacing: 0;
+  }
+}
+@media (max-width: 760px) {
+  .tile.tide .art {
+    background-size:
+      cover,
+      auto 200%;
+    background-position:
+      center,
+      30% bottom;
+  }
+  .missionTiles .tile .copy div {
+    margin-top: 9px;
+    padding-top: 9px;
+  }
+  .missionTiles .tile .copy p {
+    margin: 6px 0;
+  }
+}
+#game.pier #shade {
+  background:
+    linear-gradient(180deg, #010a1387, transparent 19%, transparent 70%, #04101eb0),
+    radial-gradient(ellipse 36% 38% at top left, #051624fa 2%, #011520bf 40%, transparent),
+    radial-gradient(ellipse at center, transparent 55%, #02142132);
+}
+#game.pier #routeInfo {
+  background: #08202be8;
+}
+#game.pier .marker b {
+  background: #0b192af2;
+}
+#game.pier .marker.side b {
+  background: #0f3141eb;
+}
+#game.pier .marker.side i {
+  border-radius: 4px;
+}
+#game.pier .marker i {
+  box-shadow: 0 2px 9px #00101c92;
+}
+#game.pier .marker:not(.side) b {
+  border-bottom: 1px solid #ffbd4d82;
+}
+#game.pier.isPaused .marker.side:not(.compact) b {
+  display: block;
+  color: #c9f0ff;
+}
+#game.pier #announcement {
+  background: #07141bf0;
+}
+#game.pier #hints span {
+  text-shadow:
+    0 1px 3px black,
+    0 1px 5px black;
+}
+#game.pier #status {
+  text-shadow: 0 2px 4px black;
+}
+dialog:has(#pier) {
+  width: min(790px, 95vw);
+}
+.tideSchedule {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 28px;
+  align-items: center;
+}
+.tideSchedule > * {
+  min-width: 0;
+}
+.tideSchedule .via {
+  display: grid;
+  grid-template-columns: minmax(83px, 1fr) repeat(3, auto);
+  gap: 6px;
+  align-items: center;
+  margin: 9px 0;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 8px;
+}
+.via b,
+.via small {
+  display: block;
+}
+.via small {
+  font: 11px/1.6 var(--mono);
+  color: #c3d4e0;
+}
+.via button,
+.nudge button {
+  font-size: 13px;
+  padding: 9px 10px;
+}
+.via [aria-pressed='true'],
+#pier .active {
+  border-color: var(--a);
+  color: var(--a);
+  background: #104747;
+}
+#pierClock {
+  border-color: var(--a);
+  font-size: 13px;
+  padding: 10px 12px;
+  margin: 10px 0;
+}
+#pier p {
+  margin: 6px auto;
+  font-size: 12px;
+}
+#pier .wide {
+  font-size: 13px;
+}
+@media (max-width: 680px) {
+  .tideSchedule {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .tideSchedule .via {
+    margin: 5px 0;
+  }
+  .via button {
+    padding: 7px 9px;
+  }
+  dialog:has(#pier) {
+    padding: 17px;
+  }
+}
+@media (max-height: 510px) {
+  .tideSchedule {
+    gap: 14px;
+  }
+  #pier .via {
+    margin: 4px 0;
+    padding-bottom: 5px;
+  }
+  #pier .via button {
+    padding: 7px 9px;
+  }
+  #pier p {
+    line-height: 1.45;
+  }
+  #pier .wide {
+    padding: 7px;
+  }
+  #pierClock {
+    line-height: 1.4;
+  }
+}
+dialog:has(#optic) {
+  width: min(870px, 95vw);
+}
+#optic {
+  display: grid;
+  grid-template-columns: minmax(0, 1.88fr) minmax(221px, 1fr);
+  gap: 22px;
+  align-items: center;
+}
+.printWell,
+.negativeLayer {
+  background: url(assets/dawn.webp) left bottom / 200% 200% no-repeat;
+}
+.printWell {
+  position: relative;
+  aspect-ratio: 1.5;
+  overflow: hidden;
+  border: 1px solid #f5bd7488;
+  border-radius: 5px;
+  cursor: move;
+  touch-action: none;
+  outline-offset: 2px;
+}
+.printWell:focus-visible {
+  outline: 1px solid #738c92;
+}
+.negativeLayer,
+.maskMargin,
+.printIndex {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.negativeLayer {
+  opacity: 0.63;
+  filter: saturate(0.27) hue-rotate(126deg);
+  box-shadow: 0 0 0 100px #052334;
+}
+.maskMargin {
+  width: 22%;
+  background: repeating-linear-gradient(135deg, #0a222d, #0a222d 5px, #102833 5px, #102833 8px);
+  border-right: 1px dashed #ffbf66;
+}
+.printIndex b {
+  position: absolute;
+  width: 10%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border: 1.5px dashed #ffdf9b;
+  box-shadow:
+    0 0 3px #0008,
+    inset 0 0 3px #0004;
+  border-radius: 50%;
+}
+.printIndex b:first-child {
+  left: 30.5%;
+  top: 30%;
+}
+.printIndex b:last-child {
+  left: 73.9%;
+  top: 36%;
+}
+.registered :is(.negativeLayer, .maskMargin, .printIndex) {
+  display: none;
+}
+.registered .printWell {
+  cursor: auto;
+  border-color: var(--a);
+}
+.printStatus {
+  color: var(--b);
+  font: 600 14px/1.5 var(--mono);
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.printStatus .on,
+.registered .printStatus {
+  color: var(--a);
+}
+.nudge {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+}
+.nudge button {
+  font: 700 22px/1 var(--mono);
+  padding: 9px;
+}
+#optic .row {
+  margin-bottom: 0;
+}
+#optic .row button {
+  padding: 10px;
+  font-size: 14px;
+}
+.printTags button {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: clamp(34px, 5.25vw, 58px);
+  aspect-ratio: 1;
+  transition: border-color 0.2s;
+  border-radius: 50%;
+  background: transparent;
+  border: 2px dashed #fff6ce;
+  box-shadow:
+    0 3px 6px #0008,
+    inset 0 0 8px #0008;
+}
+.printTags button span {
+  position: absolute;
+  top: 110%;
+  font-size: 12px;
+  padding: 3px 7px;
+  background: #071622e3;
+  border-radius: 3px;
+}
+.printTags button[aria-pressed='true'] {
+  border: 3px solid var(--a);
+  color: var(--a);
+  box-shadow: 0 0 17px #44fce2;
+}
+#optic p {
+  line-height: 1.7;
+}
+#optic .muted {
+  font-size: 12px;
+}
+@media (max-width: 625px) {
+  #optic {
+    grid-template-columns: 1fr;
+    gap: 15px;
+  }
+  #optic p {
+    margin: 10px auto;
+  }
+  dialog:has(#optic) {
+    padding: 16px 18px;
+  }
+}
+@media (max-height: 510px) and (min-width: 626px) {
+  dialog:has(#optic) {
+    padding: 13px 16px;
+    max-width: min(95vw, 215dvh);
+  }
+  dialog:has(#optic) .eyebrow {
+    display: none;
+  }
+  dialog:has(#optic) h2 {
+    font-size: 19px;
+    margin: 2px 0 9px;
+  }
+  #optic {
+    gap: 15px;
+    grid-template-columns: minmax(0, 1.6fr) minmax(210px, 1fr);
+  }
+  .printWell {
+    width: min(100%, 100dvh);
+    margin: auto;
+  }
+  #optic p {
+    font-size: 12px;
+    line-height: 1.52;
+    margin: 7px auto;
+  }
+  .nudge button,
+  #optic .row button {
+    padding: 6px 9px;
+  }
+}
+
+/* Simultaneous orders and comparable timelines */
+dialog:has(#syncClock) {
+  width: min(720px, 95vw);
+}
+dialog:has(.twoPlans) {
+  width: min(824px, 95vw);
+}
+.syncSummary {
+  font: 13px/1.5 var(--mono);
+  color: #bdd4e5;
+}
+#syncClock .row:first-child {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+#syncClock .row:first-child > b.tag {
+  color: var(--a);
+}
+.syncLegend {
+  display: flex;
+  gap: 13px;
+  align-items: center;
+  flex-wrap: wrap;
+  color: #adc2cc;
+  font-size: 12px;
+  margin: 10px 0;
+}
+.syncLegend span:first-child {
+  font: 600 13px var(--mono);
+  margin-right: auto;
+  color: white;
+}
+.syncLegend span + span:before {
+  content: '';
+  display: inline-block;
+  margin-right: 5px;
+  width: 9px;
+  height: 9px;
+  background: #6bdac8;
+  border-radius: 2px;
+}
+.syncLegend span:nth-child(3):before {
+  background: #ffc767;
+}
+.syncLegend span:nth-child(4):before {
+  background: #d1e9ff;
+}
+.syncLegend span:nth-child(5):before {
+  background: #5b8dff;
+}
+.syncLegend span:nth-child(6):before {
+  background: #61727d;
+}
+.syncLane {
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr);
+  gap: 4px 16px;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  padding: 13px 0;
+}
+.syncLane .who {
+  grid-row: span 2;
+  min-width: 0;
+}
+.syncLane .who b {
+  display: block;
+  font-size: 16px;
+  letter-spacing: 0.2em;
+  color: var(--who);
+}
+.syncLane .who span {
+  display: block;
+  line-height: 1.6;
+  font-size: 12px;
+  color: #c0d3df;
+  overflow-wrap: anywhere;
+  margin-top: 4px;
+}
+.syncLane .graph {
+  min-width: 0;
+}
+svg.lane {
+  display: block;
+  width: 100%;
+  height: 30px;
+  background: repeating-linear-gradient(
+    to right,
+    #0a1823,
+    #0a1823 calc(10% - 1px),
+    #405461 calc(10% - 1px),
+    #405461 10%
+  );
+  border-radius: 3px;
+  overflow: visible;
+}
+.phase-move {
+  fill: var(--who);
+  opacity: 0.75;
+}
+.phase-ride {
+  fill: #5b8dff;
+}
+.phase-wait {
+  fill: #ffbd51;
+}
+.phase-delay {
+  fill: #5d737f;
+}
+.phase-job {
+  fill: #d9edff;
+}
+.counts {
+  font: 12px/1.55 var(--mono);
+  color: #c4d9e3;
+  display: flex;
+  justify-content: space-between;
+  padding: 2px 0;
+}
+.riskValue {
+  font: 600 12px/1.55 var(--mono);
+}
+.syncLane .knobs {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+.syncLane .knobs button {
+  padding: 0;
+  width: 28px;
+  height: 28px;
+  font: 500 18px var(--mono);
+  flex-shrink: 0;
+}
+.knobs input {
+  accent-color: var(--who);
+  min-width: 36px;
+  flex: 1;
+  cursor: ew-resize;
+  touch-action: pan-y;
+}
+.knobs output {
+  font: bold 14px var(--mono);
+  color: var(--who);
+  min-width: 53px;
+  text-align: right;
+}
+#syncClock .syncActions {
+  margin-bottom: 0;
+}
+.syncActions button[data-do='autoTime'] {
+  border-color: #6affdb91;
+  color: var(--a);
+  background: #0a3e40;
+}
+#syncClock #advice {
+  border-top: 1px solid var(--line);
+  margin-top: 0;
+  padding-top: 9px;
+  min-height: 44px;
+}
+.twoPlans section {
+  display: flex;
+  flex-direction: column;
+}
+.twoPlans section + section {
+  padding-left: 18px;
+}
+.twoPlans .trajectory {
+  margin: 6px 0 4px;
+  gap: 4px;
+}
+.trajectory .counts {
+  grid-column: 1/-1;
+}
+.twoPlans section button:last-child {
+  margin-top: auto;
+}
+dialog:has(.twoPlans) .syncLegend {
+  margin: 10px 0 7px;
+}
+dialog:has(.twoPlans) .muted {
+  font-size: 12px;
+}
+@media (max-width: 690px) {
+  .syncSummary {
+    font-size: 12px;
+  }
+  .syncLane {
+    grid-template-columns: 1fr;
+    gap: 2px;
+    padding: 8px 0;
+  }
+  .syncLane .who {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+  .syncLane .who b {
+    font-size: 14px;
+    flex-shrink: 0;
+  }
+  .syncLane .who span {
+    margin: 0;
+  }
+  .syncLane .knobs {
+    gap: 7px;
+  }
+  .knobs input {
+    width: 100%;
+  }
+  .syncLegend {
+    font-size: 11px;
+    gap: 7px;
+  }
+  .syncLegend span + span:before {
+    margin-right: 3px;
+    width: 7px;
+    height: 7px;
+  }
+  .syncLegend span:first-child {
+    font-size: 11px;
+  }
+  .syncActions button {
+    padding: 8px 4px;
+    font-size: 12px;
+  }
+  dialog:has(#syncClock),
+  dialog:has(.twoPlans) {
+    padding: 16px 14px;
+  }
+  .twoPlans {
+    grid-template-columns: 1fr;
+  }
+  .twoPlans section + section {
+    padding-left: 0;
+    border: 0;
+  }
+  .twoPlans .trajectory {
+    margin: 3px 0;
+    gap: 3px;
+  }
+  svg.lane {
+    height: 22px;
+  }
+  dialog:has(.twoPlans) h2,
+  dialog:has(#syncClock) h2 {
+    font-size: 20px;
+    margin-bottom: 6px;
+  }
+  #syncClock .muted {
+    font-size: 12px;
+  }
+}
+@media (max-height: 605px) and (min-width: 605px) {
+  dialog:has(#syncClock),
+  dialog:has(.twoPlans) {
+    padding: 11px 17px;
+  }
+  dialog:has(#syncClock) > .eyebrow,
+  dialog:has(.twoPlans) > .eyebrow {
+    display: none;
+  }
+  dialog:has(#syncClock) h2,
+  dialog:has(.twoPlans) h2 {
+    font-size: 19px;
+    margin: 0 0 7px;
+  }
+  .syncLane {
+    padding: 6px 0;
+    grid-template-columns: 115px minmax(0, 1fr) minmax(186px, 0.86fr);
+    gap: 8px;
+  }
+  .syncLane .who b,
+  .syncLane .who span {
+    font-size: 11px;
+    margin: 0;
+  }
+  .syncLane .who {
+    display: block;
+    grid-row: auto;
+  }
+  .syncLane .knobs {
+    gap: 4px;
+  }
+  .syncLane .knobs button {
+    width: 25px;
+    height: 27px;
+  }
+  .syncLane .counts {
+    font-size: 11px;
+  }
+  .knobs input {
+    width: 58px;
+  }
+  .knobs output {
+    font-size: 12px;
+    min-width: 45px;
+  }
+  #syncClock .row,
+  .syncLegend {
+    margin: 5px 0;
+  }
+  #syncClock #advice {
+    font-size: 11px;
+    min-height: 0;
+    margin-bottom: 3px;
+    padding-top: 5px;
+  }
+  #syncClock .row button,
+  .twoPlans button {
+    padding: 6px 8px;
+  }
+  svg.lane {
+    height: 18px;
+  }
+  .twoPlans .trajectory {
+    gap: 2px;
+    margin: 2px 0;
+  }
+  .twoPlans .trajectory div,
+  .trajectory .counts {
+    line-height: 1.3;
+    font-size: 11px;
+  }
+  dialog:has(.twoPlans) .row {
+    margin: 4px 0;
+  }
+  dialog:has(.twoPlans) .muted {
+    margin: 7px 0;
+  }
+}
+@media (max-width: 460px) {
+  #kit button {
+    padding: 5px 6px;
+    gap: 3px;
+    font-size: 11px;
+  }
+  #kit {
+    gap: 5px;
+  }
+  #game.pier #routeInfo {
+    font-size: 11px;
+    letter-spacing: 0;
+  }
+}
+
+/* The optional clockwork board uses eight actual focusable moorings. */
+#base #home-dial svg {
+  color: #f1c285;
+}
+#home-dial b::after {
+  content: '回合';
+  letter-spacing: 0.04em;
+  color: #f4c380;
+  border: 1px solid #e3b46f6a;
+  border-radius: 2px;
+  font: 500 10px var(--mono);
+  display: inline-block;
+  margin-left: 9px;
+  padding: 3px 6px;
+  vertical-align: middle;
+}
+#training {
+  --gold: #f2ca8b;
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  background:
+    radial-gradient(ellipse at 32% 45%, #10404180, #0a202798 40%, transparent 70%),
+    linear-gradient(142deg, #0d2029, #020c12 78%);
+  overflow: auto;
+  scrollbar-width: thin;
+  isolation: isolate;
+}
+#training:before,
+#training:after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+#training:before {
+  background: url(assets/brass.webp) 10% 62% / cover;
+  opacity: 0.09;
+  filter: grayscale(0.35);
+}
+#training:after {
+  background: radial-gradient(ellipse at 28% 45%, transparent, #010a12a1);
+  border: 9px solid #030e1794;
+}
+#training > header {
+  height: clamp(60px, 9.5dvh, 106px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+  margin-inline: auto;
+  width: min(91vw, 1590px);
+  border-bottom: 1px solid #97bea932;
+}
+#training nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#training > header button,
+#drillToday,
+.selectSeries button {
+  font-weight: 600;
+  line-height: 1.4;
+  font-size: 14px;
+  color: #e3ebf3;
+  background: #0b1a22be;
+  border: 1px solid #adcddb48;
+  padding: 9px 14px;
+  border-radius: 5px;
+}
+#training > header button:first-child {
+  font-size: 21px;
+  line-height: 18px;
+}
+#training > header button span {
+  font-size: 14px;
+}
+#training > header button:hover,
+#drillToday:hover,
+.selectSeries button:hover {
+  color: var(--a);
+  border-color: var(--a);
+}
+.instrumentTitle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  letter-spacing: 0.2em;
+  font-weight: 800;
+  font-size: 21px;
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--gold);
+}
+#training .stripes {
+  background: repeating-linear-gradient(90deg, var(--gold) 0 5px, transparent 5px 8px);
+}
+.trainingFloor {
+  --diameter: min(81dvh, 54vw, 930px);
+  display: grid;
+  grid-template-columns: var(--diameter) min(33vw, 460px);
+  gap: clamp(32px, 4.7vw, 93px);
+  align-items: center;
+  justify-content: center;
+  min-height: calc(100dvh - clamp(60px, 9.5dvh, 106px));
+  padding: 20px 0;
+}
+.tabletop {
+  width: var(--diameter);
+  aspect-ratio: 1;
+  container-type: inline-size;
+  position: relative;
+}
+#dial {
+  position: absolute;
+  inset: 0;
+  aspect-ratio: 1;
+  background: url(assets/brass.webp) center center / cover no-repeat;
+  border-radius: 50%;
+  box-shadow:
+    inset 0 0 1.2cqw #06090ee6,
+    0 0 0 0.45cqw #100c0b,
+    0 0 0 0.55cqw #daa6688c,
+    0 1.9cqw 6cqw #000c,
+    0 -0.9cqw 6cqw #efa67415;
+}
+.mechanism {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+#dialHand,
+#dialRay {
+  transform-origin: 500px 500px;
+}
+#dialHand {
+  filter: none;
+}
+#dial > :is(.moor, .landing, .token),
+#reserved,
+#dialHint {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+}
+#dial button {
+  touch-action: manipulation;
+  grid-template-columns: 100%;
+  grid-template-rows: 100%;
+}
+.moor {
+  --p: var(--gold);
+  width: 10.4%;
+  border-radius: 50%;
+  border: 0.39cqw solid #bd9561;
+  color: #88acbf;
+  font-size: 5cqw;
+  font-weight: 700;
+  line-height: 1;
+  background: radial-gradient(circle, #112f3a, #041018 69%);
+  box-shadow:
+    inset 0 0 0 0.52cqw #05131f,
+    0 0 0 0.48cqw #30251e,
+    0 0 0 0.58cqw #b49468,
+    0 0.5cqw 0.7cqw #0009;
+}
+.moor:empty:after {
+  content: '';
+  width: 24%;
+  aspect-ratio: 1;
+  border: 1px solid #bda87a;
+  border-radius: 50%;
+  background: #fed08e29;
+}
+.moor.legal {
+  border-color: var(--p);
+  color: var(--p);
+  background: radial-gradient(circle, color-mix(in srgb, var(--p) 19%, #082738), #03151e);
+  box-shadow:
+    0 0 0 0.38cqw #07151a,
+    0 0 0 0.55cqw var(--p),
+    0 0 2.8cqw color-mix(in srgb, var(--p) 65%, transparent);
+}
+.moor.legal:hover {
+  background: #10252a;
+  filter: brightness(1.28);
+}
+.moor.warn {
+  color: #ff9684;
+  border-color: #ff634e;
+  background: #421a14;
+}
+.moor.filmSpot svg {
+  width: 66%;
+  height: 66%;
+  color: #89d7ff;
+  filter: drop-shadow(0 0 0.45cqw #598deb);
+  stroke-width: 2;
+}
+.landing {
+  width: 6.25%;
+  height: 6.25%;
+  pointer-events: none;
+  font: bold 3.4cqw var(--mono);
+  color: var(--p);
+  border-radius: 24% 24% 50% 50%;
+  background: linear-gradient(133deg, #0a1b26, #162e3b);
+  border: 0.32cqw solid var(--p);
+  box-shadow: 0 0.4cqw 0.85cqw #021315aa;
+}
+.landing.ready {
+  background: var(--p);
+  color: #06171f;
+}
+#dial .token {
+  width: 11.5%;
+  border-radius: 50%;
+  padding: 0.36cqw;
+  background: linear-gradient(155deg, #fff6d0, #a8784d 55%, #8a5a2c);
+  box-shadow:
+    0 0.45cqw 0 0.2cqw #673e21,
+    0 1.14cqw 1.3cqw #000a;
+  z-index: 2;
+}
+#dial .token i,
+.drillProfile i {
+  width: 100%;
+  display: block;
+  aspect-ratio: 1;
+  background: url(assets/team.webp) var(--pos) center/300% 100%;
+  border-radius: 50%;
+  border: 0.47cqw solid var(--p);
+}
+#dial .token b {
+  position: absolute;
+  bottom: -5%;
+  right: -4%;
+  width: 37%;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  font: 900 2.6cqw var(--mono);
+  background: var(--p);
+  color: #05151f;
+  border: 0.28cqw solid #072029;
+  border-radius: 50%;
+}
+.token[aria-pressed='true']:before {
+  content: '';
+  position: absolute;
+  inset: -13%;
+  border-radius: 50%;
+  border: 0.46cqw dashed var(--p);
+  box-shadow:
+    0 0 2.4cqw var(--p),
+    inset 0 0 1.8cqw var(--p);
+}
+.token.dangerRing[aria-pressed='true']:before {
+  border-color: #fc6f5e;
+  box-shadow: 0 0 2.8cqw #ff6855;
+}
+.token:hover i {
+  filter: brightness(1.25);
+}
+#reserved {
+  z-index: 3;
+  width: 5.5%;
+  color: #fff;
+  border-radius: 50%;
+  background: #ac3328;
+  border: 0.29cqw solid #ffb19b;
+  font: bold 4cqw var(--mono);
+  box-shadow: 0 0 1.5cqw #ff482c;
+  pointer-events: none;
+}
+#dialHint {
+  width: 16%;
+  z-index: 4;
+  pointer-events: none;
+  color: #fff1c0;
+  animation: pulseAid 1.35s infinite alternate;
+}
+#dialHint svg {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 0 0.6cqw #000);
+}
+@keyframes pulseAid {
+  from {
+    opacity: 0.72;
+    scale: 0.95;
+    transform-origin: top left;
+  }
+  to {
+    opacity: 1;
+    scale: 1.09;
+    transform-origin: top left;
+  }
+}
+#dialSwap {
+  position: absolute;
+  top: 49.5%;
+  left: 50%;
+  width: 17%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  color: var(--p);
+  border: 0.36cqw solid;
+  border-radius: 50%;
+  background: #07262b;
+  font: bold 10cqw var(--mono);
+  box-shadow: 0 0 2cqw #ffde90a8;
+}
+#dialSwap.guided,
+#dialSwap:hover {
+  background: #f8ce86;
+  color: #13212a;
+}
+.turning #dialHint,
+.turning #reserved,
+.turning .token:before,
+.turning #dialSwap {
+  visibility: hidden;
+}
+.turning .moor {
+  color: transparent;
+  border-color: #d8ae79;
+  box-shadow: inset 0 0 1cqw #000;
+  background: #05141bd9;
+}
+.orderBook {
+  padding: clamp(19px, 2.2vw, 39px);
+  background: linear-gradient(142deg, #102c36e8, #06131ce8);
+  border: 1px solid #aeccd540;
+  box-shadow: 0 14px 60px #02070e88;
+  border-radius: 10px;
+  max-width: 100%;
+}
+.chapterLine,
+.dialTitle,
+#stats,
+.selectSeries {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 9px;
+}
+.chapterLine {
+  font: 600 13px var(--mono);
+  letter-spacing: 0.12em;
+  color: var(--a);
+}
+.dialStars {
+  color: #ffce79;
+  letter-spacing: 0.18em;
+  font-size: 17px;
+  white-space: nowrap;
+}
+.dialStars i {
+  font-style: normal;
+  color: #445460;
+}
+.dialTitle h2 {
+  letter-spacing: 0.08em;
+  font-size: clamp(24px, 2.2vw, 38px);
+  margin: 14px 0 19px;
+  color: #f7fafa;
+}
+#drillToday,
+.selectSeries button {
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: var(--gold);
+  border-color: #af874368;
+  padding: 6px 10px;
+}
+#stats {
+  border: 1px solid #a3ced030;
+  background: #010c14a3;
+  border-radius: 5px;
+  padding: 13px 16px;
+  color: #b1c6d3;
+  font-size: 12px;
+  gap: 4px;
+}
+#stats b {
+  font: 600 16px var(--mono);
+  color: var(--gold);
+  vertical-align: middle;
+  margin-left: 3px;
+}
+.filmCount {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #a5d8ff;
+}
+.filmCount.hasFilm {
+  color: var(--a);
+}
+.drillRoster,
+.directions,
+.stepTools,
+.resultButtons {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+.drillRoster {
+  margin-top: 22px;
+}
+.drillProfile {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 4px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font-size: 13px;
+  background: #08162196;
+}
+.drillProfile i {
+  width: clamp(28px, 4.6vw, 67px);
+  border-width: 2px;
+}
+.drillProfile small {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--p);
+}
+.drillProfile[aria-pressed='true'] {
+  border-color: var(--p);
+  background: linear-gradient(150deg, color-mix(in srgb, var(--p) 17%, #0a1d23), #0e1e2b);
+  box-shadow: inset 0 -2px 0 var(--p);
+}
+.drillProfile:hover {
+  border-color: var(--p);
+}
+#radioLine,
+#drillReplay p,
+.victory p {
+  display: flex;
+  align-items: center;
+  margin: 10px 0;
+  min-height: 3.5em;
+  font-size: 14px;
+  line-height: 1.75;
+  color: #d8e7ee;
+}
+#radioLine.suggested {
+  color: var(--gold);
+}
+.directions button,
+.stepTools button,
+.resultButtons button,
+#drillReplay button {
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font-weight: 600;
+  padding: 12px 0;
+  background: #132d37;
+  font-size: 14px;
+}
+.directions button {
+  gap: 6px;
+  background: #153e43;
+  color: #b7fff3;
+  border-color: #80eee366;
+  font-size: 15px;
+}
+.directions button span {
+  font: 800 20px var(--mono);
+}
+.directions button:disabled {
+  opacity: 0.4;
+  background: #101f2a;
+  border-color: #40515e;
+}
+.directions button.guided {
+  background: #ffd58e;
+  color: #322209;
+  border-color: #fff3bd;
+}
+.stepTools {
+  margin-top: 10px;
+}
+.stepTools button {
+  padding: 10px 0;
+  font-size: 13px;
+  color: #c6d3db;
+  background: #0817219e;
+}
+.stepTools button:hover,
+.directions button:hover,
+.resultButtons button:hover {
+  border-color: var(--a);
+  color: #56f3dc;
+  background: #214249;
+}
+.drillRules {
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  color: #f2cc90;
+  font-weight: 600;
+  font-size: 13px;
+  line-height: 1.8;
+}
+.drillRules i {
+  display: inline-block;
+  vertical-align: -1px;
+  width: 10px;
+  height: 10px;
+  margin-right: 8px;
+  border: 2px solid #c3975f;
+  transform: rotate(45deg);
+}
+.drillRules span {
+  font-weight: 400;
+  color: #b0c5ce;
+  font-size: 12px;
+}
+.victory {
+  text-align: center;
+  margin: 28px 0;
+}
+.victory .dialStars {
+  font-size: 35px;
+}
+.victory h3 {
+  font-size: 29px;
+  letter-spacing: 0.18em;
+  margin: 12px 0;
+  color: var(--gold);
+}
+.victory p {
+  justify-content: center;
+}
+.resultButtons .nextDial {
+  color: #081516;
+  background: var(--a);
+}
+#drillReplay button {
+  padding: 8px 20px;
+  color: var(--a);
+}
+
+#charts {
+  width: min(620px, 95vw);
+}
+.selectSeries {
+  font-size: 14px;
+  margin: 15px 0;
+  color: var(--gold);
+}
+#mapGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+#mapGrid button {
+  font-size: 14px;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  padding: 12px 13px;
+  gap: 6px 10px;
+  border-radius: 5px;
+}
+#mapGrid small {
+  color: #9bacbe;
+  font: 600 13px var(--mono);
+}
+#mapGrid button > *:last-child {
+  width: 100%;
+  text-align: left;
+  font-size: 14px;
+  font-style: normal;
+  padding-left: 26px;
+}
+#mapGrid button[aria-current='true'] {
+  border-color: var(--a);
+}
+#chartForm {
+  display: flex;
+  gap: 9px;
+}
+#chartForm input {
+  flex: 1;
+  width: 70px;
+  border: 1px solid var(--line);
+  background: #0008;
+  color: white;
+  font: 600 16px var(--mono);
+  padding: 9px 14px;
+  letter-spacing: 0.18em;
+}
+#chartForm input:invalid {
+  border-color: var(--b);
+}
+@media (max-width: 1060px) and (min-width: 741px) {
+  .trainingFloor {
+    --diameter: min(76dvh, 52vw);
+    grid-template-columns: var(--diameter) minmax(312px, 40vw);
+    gap: 2.6vw;
+  }
+  .orderBook {
+    padding: 16px;
+  }
+  #stats {
+    padding: 10px;
+  }
+  .directions button,
+  .stepTools button,
+  .resultButtons button {
+    font-size: 13px;
+  }
+}
+@media (min-width: 600px) and (max-height: 754px) {
+  .trainingFloor {
+    --diameter: min(82dvh, 50vw);
+    grid-template-columns: var(--diameter) clamp(305px, 38vw, 445px);
+    gap: clamp(13px, 4vw, 60px);
+    min-height: calc(100dvh - 55px);
+    padding: 9px 0;
+  }
+  #training > header {
+    height: 55px;
+  }
+  #training > header button {
+    padding: 6px 10px;
+  }
+  .orderBook {
+    padding: 16px;
+  }
+  .drillProfile {
+    padding: 6px 4px;
+  }
+  .drillProfile i {
+    width: 45px;
+  }
+  .drillRoster {
+    margin-top: 12px;
+  }
+  .drillRules {
+    margin-top: 10px;
+    padding-top: 9px;
+  }
+  .directions button,
+  .stepTools button {
+    padding: 9px 4px;
+  }
+  .dialTitle h2 {
+    margin: 7px 0 11px;
+    font-size: 25px;
+  }
+  #stats {
+    padding: 9px 12px;
+  }
+  #radioLine {
+    margin: 6px 0;
+    font-size: 13px;
+  }
+}
+@media (min-width: 600px) and (max-height: 580px) {
+  #training > header {
+    height: 46px;
+    width: 95%;
+  }
+  #training > header button {
+    font-size: 12px;
+    gap: 5px;
+    padding: 5px 9px;
+  }
+  #training > header button span {
+    font-size: 12px;
+  }
+  .instrumentTitle {
+    font-size: 16px;
+    letter-spacing: 0.1em;
+  }
+  .trainingFloor {
+    --diameter: min(calc(100dvh - 68px), 49vw);
+    min-height: calc(100dvh - 46px);
+    grid-template-columns: var(--diameter) min(46vw, 410px);
+    gap: 2.2vw;
+    padding: 7px 0;
+  }
+  .orderBook {
+    padding: 10px 12px;
+  }
+  .chapterLine {
+    font-size: 10px;
+  }
+  .dialStars {
+    font-size: 12px;
+  }
+  .drillRoster {
+    margin-top: 8px;
+  }
+  .drillProfile,
+  .directions button,
+  .stepTools button,
+  .resultButtons button {
+    font-size: 12px;
+    padding: 6px 2px;
+    gap: 4px;
+  }
+  .drillProfile {
+    flex-direction: row;
+  }
+  .drillProfile i {
+    width: 26px;
+    border-width: 1px;
+  }
+  .drillProfile small {
+    font-size: 10px;
+    margin-top: 0;
+  }
+  .drillRoster,
+  .directions,
+  .stepTools,
+  .resultButtons {
+    gap: 5px;
+  }
+  .dialTitle h2 {
+    margin: 4px 0 6px;
+    font-size: 18px;
+  }
+  #drillToday {
+    font-size: 11px;
+    padding: 4px 6px;
+  }
+  #stats {
+    padding: 5px 7px;
+    font-size: 11px;
+  }
+  #stats b {
+    font-size: 13px;
+  }
+  #radioLine {
+    line-height: 1.45;
+    font-size: 12px;
+    min-height: 2.9em;
+    margin: 5px 0;
+  }
+  .drillRules {
+    font-size: 11px;
+    line-height: 1.5;
+    margin-top: 7px;
+    padding-top: 6px;
+  }
+  .drillRules span {
+    font-size: 11px;
+  }
+  .stepTools {
+    margin-top: 6px;
+  }
+  .victory {
+    margin: 16px 0;
+  }
+  .victory .dialStars {
+    font-size: 23px;
+  }
+  .victory h3 {
+    font-size: 20px;
+    margin: 8px 0;
+  }
+  .victory p {
+    font-size: 12px;
+    min-height: 0;
+  }
+}
+@media (min-width: 600px) and (max-height: 375px) {
+  .drillRules {
+    display: none;
+  }
+}
+@media (max-width: 599px), (max-aspect-ratio: 9/10) {
+  #training > header {
+    height: 51px;
+    width: 94%;
+  }
+  #training > header button {
+    font-size: 12px;
+    padding: 6px 9px;
+    gap: 4px;
+  }
+  #training > header nav {
+    gap: 4px;
+  }
+  #training > header nav button span,
+  #training > header nav button:last-child svg {
+    display: none;
+  }
+  #training > header button:first-child {
+    font-size: 16px;
+  }
+  #training > header button span {
+    font-size: 12px;
+  }
+  .instrumentTitle {
+    position: static;
+    transform: none;
+    font-size: 15px;
+    letter-spacing: 0.09em;
+    margin-right: auto;
+  }
+  .instrumentTitle i {
+    display: none;
+  }
+  .trainingFloor {
+    --diameter: min(93vw, max(260px, 100dvh - 410px), 540px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    padding: 11px 0;
+    min-height: calc(100dvh - 51px);
+  }
+  .orderBook {
+    padding: 14px 16px;
+    width: min(94vw, 520px);
+  }
+  .chapterLine {
+    font-size: 12px;
+  }
+  .dialStars {
+    font-size: 13px;
+  }
+  .dialTitle h2 {
+    font-size: 21px;
+    margin: 5px 0 10px;
+  }
+  .directions button,
+  .stepTools button,
+  .resultButtons button {
+    font-size: 13px;
+    padding: 8px 0;
+    gap: 4px;
+  }
+  .stepTools {
+    margin-top: 7px;
+  }
+  .drillRoster {
+    margin-top: 10px;
+  }
+  .drillProfile {
+    flex-direction: row;
+    font-size: 12px;
+    gap: 5px;
+    padding: 6px 2px;
+  }
+  .drillRoster,
+  .directions,
+  .stepTools {
+    gap: 5px;
+  }
+  .drillProfile i {
+    width: clamp(25px, 7.8vw, 37px);
+    border-width: 1px;
+  }
+  .drillProfile small {
+    font-size: 11px;
+    margin-top: 3px;
+  }
+  #drillToday {
+    padding: 4px 9px;
+  }
+  #stats {
+    font-size: 12px;
+    padding: 7px 10px;
+  }
+  #stats b {
+    font-size: 14px;
+  }
+  #radioLine {
+    font-size: 13px;
+    line-height: 1.45;
+    min-height: 3em;
+    margin: 6px 0;
+  }
+  .drillRules {
+    margin-top: 10px;
+    padding-top: 9px;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  .victory {
+    margin: 18px auto;
+  }
+  .victory p {
+    min-height: 0;
+    font-size: 13px;
+  }
+  .victory h3 {
+    font-size: 23px;
+    margin: 7px 0;
+  }
+  .victory .dialStars {
+    font-size: 24px;
+  }
+}
+@media (max-width: 599px) and (max-height: 773px) {
+  #training > header {
+    height: 42px;
+  }
+  .trainingFloor {
+    --diameter: min(92vw, max(226px, 100dvh - 346px));
+    min-height: calc(100dvh - 42px);
+    gap: 9px;
+    padding: 6px 0;
+  }
+  .orderBook {
+    padding: 9px 11px;
+  }
+  .drillRules {
+    display: none;
+  }
+  .stepTools {
+    margin-top: 6px;
+  }
+  .chapterLine {
+    font-size: 11px;
+  }
+  #radioLine {
+    font-size: 12px;
+    margin: 4px 0;
+  }
+  .dialTitle h2 {
+    font-size: 18px;
+    margin: 4px 0 6px;
+  }
+  .drillRoster {
+    margin-top: 6px;
+  }
+  .drillProfile {
+    font-size: 11px;
+    padding: 4px 1px;
+  }
+  .drillProfile small {
+    font-size: 10px;
+  }
+  #stats {
+    padding: 5px 8px;
+  }
+  .stepTools button,
+  .directions button {
+    font-size: 12px;
+    padding: 6px 4px;
+  }
+}
+@media (max-width: 345px) {
+  #stats {
+    font-size: 11px;
+  }
+  #stats b {
+    font-size: 13px;
+    margin-left: 0;
+  }
+  #chartName {
+    font-size: 16px;
+  }
+  .instrumentTitle {
+    font-size: 14px;
+  }
+}
+@media (max-width: 510px) {
+  #charts {
+    padding: 19px 14px;
+  }
+  #mapGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  #mapGrid button {
+    font-size: 13px;
+    padding: 7px 8px;
+    gap: 3px 8px;
+  }
+  #mapGrid button > *:last-child {
+    font-size: 12px;
+    padding-left: 24px;
+  }
+  #chartForm {
+    gap: 6px;
+  }
+  #chartForm button {
+    padding: 7px 10px;
+  }
+  #chartForm input {
+    padding: 5px 8px;
+    letter-spacing: 0.08em;
+  }
+  .selectSeries {
+    margin: 9px 0;
+  }
+  .dialGuide p {
+    font-size: 13px;
+  }
+}
+
+#kit #syncOpen.caution,
+#hints #predict.caution {
+  background: #422617f5;
+  border-color: #ffbb72;
+  color: #ffd597;
+}
+#hints #predict.caution:after {
+  content: '!';
+  font-weight: 900;
+  color: #442712;
+  background: #ffc277;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.2em;
+  height: 1.2em;
+  font-family: var(--mono);
+}
+@media (max-width: 800px) {
+  #hints #predict.caution svg {
+    display: none;
+  }
+}

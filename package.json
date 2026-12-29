@@ -1,16 +1,18 @@
 {
   "name": "shadow-operations-studio",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "type": "module",
   "private": true,
   "scripts": {
     "dev": "node server.mjs",
     "test": "node --test tests/*.test.js",
     "build": "node build.mjs",
-    "test:browser": "node tests/browser.mjs && node tests/campaign.mjs",
+    "test:browser": "node tests/browser.mjs && node tests/campaign.mjs && node tests/coast.mjs && node tests/dial.mjs",
     "test:layout": "node tests/capture.mjs && node tests/viewports.mjs",
-    "test:touch": "node tests/campaign.mjs --touch && node tests/campaign.mjs --touch --portrait",
-    "test:offline": "node tests/offline.mjs"
+    "test:touch": "node tests/campaign.mjs --touch && node tests/campaign.mjs --touch --portrait && node tests/coast.mjs --touch && node tests/coast.mjs --touch --portrait && node tests/dial.mjs --touch",
+    "test:offline": "node tests/offline.mjs",
+    "test:routes": "node tests/routes.mjs",
+    "test:expert": "node tests/coast.mjs --hard"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",

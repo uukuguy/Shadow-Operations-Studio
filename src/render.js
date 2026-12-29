@@ -1,3 +1,5 @@
+import { marina, coastSky, bridgeRadar, chartFrame } from './marina.js'
+import { routeLine, rideLabel } from './tide.js'
 import { trainScene, animateCity, inhabitants, foreground, clipForeground } from './scenery.js'
 import { CAR, carOf, LENGTH, railClock, receivingDesk } from './rail.js'
 import {
@@ -145,22 +147,26 @@ export class View {
     this.update()
   }
   update() {
-    this.k = Math.max(this.width / W, this.height / (this.train ? 1350 : H)) * this.z
+    this.k =
+      (this.quay && this.width / this.height >= 1.1
+        ? Math.min(this.width / W, this.height / H)
+        : Math.max(this.width / W, this.height / (this.train ? 1350 : H))) * this.z
     const rx = this.width / (2 * this.k),
       ry = this.height / (2 * this.k)
-    this.x = clamp(this.x, rx, (this.train ? LENGTH : W) - rx)
+    this.x = rx > W / 2 && !this.train ? W / 2 : clamp(this.x, rx, (this.train ? LENGTH : W) - rx)
     this.y = ry > H / 2 ? H / 2 : clamp(this.y, ry, H - ry)
     this.left = this.x - rx
     this.top = this.y - ry
   }
   home(stage) {
-    this.train = stage >= 10
+    this.train = stage >= 10 && stage < 16
+    this.quay = stage >= 16
     this.z = 1
     this.target = null
     this.x = this.train
       ? CAR * 3.5
       : this.width / this.height < 0.9
-        ? [514, 1117, 789, 1270, 793, 793, 793, 513, 793, 793][stage]
+        ? ([514, 1117, 789, 1270, 793, 793, 793, 513, 793, 793][stage] ?? W / 2)
         : W / 2
     this.y = atHotel(stage) ? Math.max(546, 924 - this.height / (this.k * 2)) : H / 2
     this.update()
@@ -214,7 +220,10 @@ export class View {
     this.u = u
     c.setTransform(k * ratio, 0, 0, k * ratio, -k * ratio * this.left, -k * ratio * this.top)
     if (train) trainScene(this, s, t)
-    else {
+    else if (s.tide) {
+      chartFrame(this, s)
+      marina(this, s, t, ui)
+    } else {
       c.drawImage(this.images[roof ? 16 : plaza ? 2 : +hotel], 0, 0, W, H)
       c.fillStyle = hotel ? '#07102321' : '#01102230'
       c.fillRect(0, 0, W, H)
@@ -271,7 +280,7 @@ export class View {
     c.save()
     const front = ui.intel ? [] : foreground(s)
     clipForeground(c, front)
-    if (!ui.intel && !train && !plaza && !roof) {
+    if (!ui.intel && !train && !plaza && !roof && !s.tide) {
       c.beginPath()
       c.rect(0, 0, W, H)
       for (const poly of silhouettes[+hotel]) {
@@ -329,7 +338,7 @@ export class View {
       if (a.gone) continue
       let col = operatives[a.id].color
       if (a.orders.length) {
-        const route = [a, ...a.orders.flatMap((o) => o.path)]
+        const route = s.tide ? routeLine(a) : [a, ...a.orders.flatMap((o) => o.path)]
         stroke(c, route, '#07101590', 4 / k)
         c.setLineDash([6 / k, 5 / k])
         c.lineDashOffset = (-t * 20) / k
@@ -340,6 +349,7 @@ export class View {
       ring(c, a, col, ui.selected.includes(a.id), t, u)
       if (a.active) oval(c, a.x, a.y, 33 * u, 17 * u, null, col + 'a8', 1.5)
     }
+    if (s.tide && ui.rain) coastSky(c, t)
     if (roof)
       for (const key of roofKeys) {
         const p = points[key]
@@ -409,6 +419,39 @@ export class View {
       placed.push(badge)
       teamLabel(c, badge, u, ui.selected.includes(a.id), operatives[a.id].color)
       const o = a.orders[0]
+      if (s.tide) {
+        const duty =
+          s.stage === 17
+            ? ['reflector', 'eastBeam', 'westBeam']
+            : s.stage === 18
+              ? ['cameraDeck', 'gaugeNorth', 'gaugeSouth']
+              : []
+        const hold = duty[a.id] && s.found[duty[a.id]] && duty[a.id] !== 'reflector'
+        const st =
+          rideLabel(a) ||
+          (hold
+            ? s.sync
+              ? '同步 ' + Math.max(0, 2 - s.sync).toFixed(1)
+              : s.stage === 17
+                ? '就位'
+                : '候潮'
+            : o?.key && points[o.key].relay && !o.path.length && !o.work
+              ? '等同伴'
+              : '')
+        if (st) {
+          c.fillStyle = '#051524df'
+          c.beginPath()
+          c.roundRect(a.x - 37 * u, a.y + 16 * u, 74 * u, 21 * u, 4 * u)
+          c.fill()
+          text(c, a.x, a.y + 27 * u, st, 13 * u, '#befff7', 'sans-serif')
+        }
+        if (s.stage === 20 && ((a.id === 1 && s.found.copyWest) || (a.id === 2 && s.found.copyEast))) {
+          c.fillStyle = '#ffc255'
+          c.fillRect(a.x + 14 * u, a.y - 84 * u, 15 * u, 11 * u)
+          line(c, [a.x + 14 * u, a.y - 84 * u], [a.x + 22 * u, a.y - 78 * u], u, '#714422')
+          line(c, [a.x + 22 * u, a.y - 78 * u], [a.x + 29 * u, a.y - 84 * u], u, '#714422')
+        }
+      }
       if (o?.key && !o.path.length) {
         const f = o.work / points[o.key].time
         c.beginPath()
@@ -421,7 +464,7 @@ export class View {
             c,
             a.x,
             a.y + 26 * u,
-            receivingDesk(s).coach !== points[o.key].desk ? '等候列车长' : '等候同伴',
+            !s.flex && receivingDesk(s).coach !== points[o.key].desk ? '等候列车长' : '等候同伴',
             13 * u,
             gold,
             'sans-serif',
@@ -448,7 +491,7 @@ export class View {
           text(c, a.x, a.y + 26 * u, '等待机关', 13 * u, gold, 'sans-serif')
       }
     }
-    if (!hotel && !train && ui.rain) this.rain(t, s)
+    if (!hotel && !train && !s.tide && ui.rain) this.rain(t, s)
     if (ui.box) {
       const { x, y, w, h } = ui.box
       c.setTransform(ratio, 0, 0, ratio, 0, 0)
@@ -537,6 +580,7 @@ export class View {
     c.strokeStyle = '#b5f6ff23'
     c.lineWidth = 3
     c.stroke()
+    if (s.tide) bridgeRadar(c, s)
     for (let g of s.guards) oval(c, g.x, g.y, 18, 18, red, '#471c22', 6)
     for (let a of s.team) if (!a.gone) oval(c, a.x, a.y, 24, 24, operatives[a.id].color, '#10313c', 6)
     for (let k of objectives(s)) {

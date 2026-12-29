@@ -1,3 +1,5 @@
+import { tidePatrols } from './tide.js'
+import { coastSteps, coastPoints, coastGoals } from './coast.js'
 import { CAR, coach, railPatrols } from './rail.js'
 // The painted sets share the same coordinate system. Colliders are drawn at
 // pavement height. Extra silhouettes are used for the optional cutaway layer.
@@ -143,6 +145,7 @@ export const indoor = [
 // Screen-space polylines, walked back and forth. Negative timings are not used:
 // all mission timing is simulation time, including stops and turns.
 export function patrols(stage) {
+  if (stage >= 16) return tidePatrols()
   if (stage >= 10) return railPatrols()
   if (stage === 6)
     return [
@@ -306,8 +309,10 @@ export const sequences = {
   classic: [0, 1, 2, 3],
   city: [0, 4, 1, 2, 5, 6, 3],
   rail: [10, 11, 14, 12, 15, 13],
+  tide: [16, 17, 18, 19, 20],
 }
 Object.assign(points, {
+  ...coastPoints,
   till: { x: 676, y: 532, label: '便利店小票', time: 1.5, who: 2 },
   cabSlip: { x: 765, y: 615, label: '比对出租车票', time: 1.3, who: 1 },
   stationLog: { x: 872, y: 354, label: '调取换班表', time: 1.8, who: 0 },
@@ -422,7 +427,9 @@ steps[13] = {
   hint: '由青龙前往车尾交接原件',
   intro: '让青龙到 08 车露台完成交接。若还有时间，先到 05 车补齐证词，可以揭开另一种结局。',
 }
+steps.push(...coastSteps)
 export function objectives(s) {
+  if (s.mode === 'tide') return coastGoals(s)
   if (!s.mode || s.mode === 'classic') return classicObjectives(s)
   const list = {
     0: ['contact', 'clue', 'phone'],

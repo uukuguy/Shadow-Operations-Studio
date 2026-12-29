@@ -1,5 +1,6 @@
 // A case is immutable for the duration of a run. The same clues survive a
 // rewind or reload. Finishing the case advances that mission's rotation.
+import { coastFact } from './coast.js'
 import { evidence, puzzles } from './campaign.js'
 const cuts = [
   ['暂缓公布', '等待核验', '取消会谈'],
@@ -78,5 +79,5 @@ export function caseFile(s) {
   return (cases[n] ??= makeCase(n))
 }
 export const proofFor = (s) => caseFile(s).proof[s.puzzle]
-export const fact = (s, k) => caseFile(s).facts[k]
+export const fact = (s, k) => (s.mode === 'tide' ? coastFact(s, k) : caseFile(s).facts[k])
 export const caption = (s) => '档案 ' + pair((s.edition ?? 0) + 1)

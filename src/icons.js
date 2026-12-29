@@ -1,4 +1,5 @@
 const paths = {
+  photo: 'M3 4H21V20H3Z M6 4V20M18 4V20M3 9H6M3 15H6M18 9H21M18 15H21M6 12H18',
   pause: 'M6 5h4v14H6zM14 5h4v14h-4z',
   play: 'M6 4l14 8L6 20z',
   rewind: 'M11 5L2 12l9 7zM22 5l-9 7 9 7z',
