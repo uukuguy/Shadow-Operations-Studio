@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"
+    />
+    <title>霓虹之下 · 暗影行动：无形战线</title>
+    <meta name="theme-color" content="#071419" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%2354f4dc' d='M2 27 16 3l14 24-14-10z'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main id="game">
+      <canvas id="map" aria-label="行动地图，点击地面移动队员，拖动平移"></canvas>
+      <div id="shade"></div>
+      <div id="markers"></div>
+      <section id="mission">
+        <button id="brief" aria-label="行动简报">
+          <span class="eyebrow"><i class="stripes"></i>MISSION 01</span>
+          <strong>霓虹之下</strong>
+        </button>
+        <div id="objectives"></div>
+      </section>
+      <nav id="time" class="glass">
+        <button id="back" data-tip="时间回溯 · R" aria-label="时间回溯"></button>
+        <button id="pause" data-tip="战术暂停 · 空格" aria-label="战术暂停"></button>
+        <span id="timer">00:00</span>
+        <button id="speed" data-tip="切换速度 · F" aria-label="切换速度">1×</button>
+      </nav>
+      <div id="rewinds" class="popover" hidden>
+        <small>回到之前的行动</small>
+        <div>
+          <button data-back="5">5 秒</button><button data-back="15">15 秒</button
+          ><button data-back="30">30 秒</button>
+        </div>
+      </div>
+      <nav id="options">
+        <button id="intel" aria-label="情报视图" data-tip="情报视图 · Tab"></button>
+        <button id="sound" aria-label="音效开关" data-tip="声音开关 · M"></button>
+        <button id="help" aria-label="操作指南" data-tip="操作指南 · H"></button>
+        <button id="settings" aria-label="行动菜单" data-tip="存档与设置 · Esc"></button>
+      </nav>
+      <div id="announcement" aria-live="polite" hidden></div>
+      <div id="tactical" hidden></div>
+      <section id="squad" aria-label="行动小队"></section>
+      <section id="radar">
+        <div class="readout"><span id="status"></span><span id="area"></span></div>
+        <div id="miniwrap">
+          <canvas id="mini" width="396" height="248" aria-label="小地图"></canvas
+          ><span id="north">N</span>
+        </div>
+        <div id="zoom">
+          <button id="center" data-tip="全景 · Home" aria-label="全景"></button
+          ><button id="in" aria-label="放大" data-tip="放大"></button
+          ><button id="out" aria-label="缩小" data-tip="缩小"></button>
+        </div>
+      </section>
+      <div id="hints"></div>
+      <section id="forecast" hidden></section>
+      <div id="tips" hidden></div>
+      <dialog id="panel"></dialog>
+      <div id="boot"><i class="stripes"></i>暗影行动<span>载入街区…</span></div>
+    </main>
+    <script type="module" src="src/main.js"></script>
+  </body>
+</html>
