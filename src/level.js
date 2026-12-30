@@ -1,3 +1,4 @@
+import { hallStage, hallStep, hallPoints, hallGoals } from './atrium.js'
 import { hasRelay, frontHandoff } from './connections.js'
 import { tidePatrols } from './tide.js'
 import { coastSteps, coastPoints, coastGoals } from './coast.js'
@@ -146,6 +147,7 @@ export const indoor = [
 // Screen-space polylines, walked back and forth. Negative timings are not used:
 // all mission timing is simulation time, including stops and turns.
 export function patrols(stage) {
+  if (stage === hallStage) return []
   if (stage >= 16) return tidePatrols()
   if (stage >= 10) return railPatrols()
   if (stage === 6)
@@ -311,9 +313,11 @@ export const sequences = {
   city: [0, 4, 1, 2, 5, 6, 3],
   rail: [10, 11, 14, 12, 15, 13],
   tide: [16, 17, 18, 19, 20],
+  summit: [hallStage],
 }
 Object.assign(points, {
   ...coastPoints,
+  ...hallPoints,
   till: { x: 676, y: 532, label: '便利店小票', time: 1.5, who: 2 },
   cabSlip: { x: 765, y: 615, label: '比对出租车票', time: 1.3, who: 1 },
   stationLog: { x: 872, y: 354, label: '调取换班表', time: 1.8, who: 0 },
@@ -431,8 +435,9 @@ steps[13] = {
   hint: '由青龙前往车尾交接原件',
   intro: '让青龙到 08 车露台完成交接。若还有时间，先到 05 车补齐证词，可以揭开另一种结局。',
 }
-steps.push(...coastSteps)
+steps.push(...coastSteps, hallStep)
 export function objectives(s) {
+  if (s.hall) return hallGoals(s)
   if (s.mode === 'tide') return coastGoals(s)
   if (!s.mode || s.mode === 'classic') return classicObjectives(s)
   const list = {

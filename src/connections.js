@@ -36,9 +36,10 @@ export const frontHandoff = (s) =>
   !!s.found.cabin &&
   bothReceipts(s)
 export const afterHours = (s) => s.proofSource === 'bulletin' || !!s.flex || !!s.found.relayCase
-export const challenges = { city: '独奏取证', rail: '流动接力', tide: '两岸同潮' }
+export const challenges = { city: '独奏取证', rail: '流动接力', tide: '两岸同潮', summit: '借位成局' }
 export function mastery(s) {
   if (!challenges[s.mode]) return null
+  if (s.hall) return [challenges.summit, !!(s.found.steer && s.hall.identified && s.found.exchange)]
   const earned =
     s.mode === 'city'
       ? !!s.soloTape

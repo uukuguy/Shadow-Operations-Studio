@@ -250,7 +250,7 @@ export function character(c, a, t, u, state, images, ghost = false) {
   const floating = pose >= 30 && pose < 42 && pose % 6 === 3
   oval(c, 4 * u, u, 16 * u, 5 * u, '#02060b62')
   oval(c, 0, 0, (floating ? 8 : 11) * u, 4.2 * u, floating ? '#02060b5a' : '#02060ba3')
-  if (state.tide) {
+  if (state.tide || state.hall) {
     c.save()
     c.globalAlpha *= 0.19
     c.transform(1, 0, -0.55, -0.42, 0, 0)

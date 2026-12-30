@@ -12,7 +12,7 @@ export function changePace(a, pace, paused) {
   if (order) order.pace = pace
   a.pace = pace
 }
-export const noiseRadius = (s) => (s.mode === 'rail' ? 268 : 136)
+export const noiseRadius = (s) => (s.hall ? (s.hard ? 229 : 189) : s.mode === 'rail' ? 268 : 136)
 export const distant = (s) => (s.mode === 'rail' ? 112 : 52)
 export const cycleLength = (pace) => [8.1, 6.8, 11.6][pace] || 6
 // The same pedestrian tracks drive cover, artwork and the forecast. Drop

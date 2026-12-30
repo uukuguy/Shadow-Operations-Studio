@@ -6,6 +6,10 @@ import { chime } from './connections.js'
 // a scene clock or a specific, independent task, never an arbitrary chain
 // of agents waiting on each other. Time-based skills still launch on Play.
 export const signals = {
+  choice: '送稿人选路',
+  drawing: '红夹打开',
+  evidence: '留下物证',
+  duals: '双稿核实',
   clue: '航线到手',
   taxi: '车辆接应',
   bell: '大堂报时',
@@ -26,6 +30,7 @@ const dependencies = { 0: 'clue', 1: 'taxi', 2: 'piano', 6: 'fountain', 7: 'till
 export function signalChoices(s, team, id) {
   const o = team[id].orders[0]
   if (!o || o.work || o.path[0]?.phase || s.mode === 'classic') return []
+  if (s.hall) return ['choice', 'drawing', 'evidence', ...(id === 0 ? ['duals'] : [])]
   if (s.tide) return ['vertical', 'horizontal', 'flat']
   if (s.mode === 'rail')
     return [
@@ -44,6 +49,14 @@ export function signalChoices(s, team, id) {
 }
 export function signalReady(s, o) {
   switch (o.signal) {
+    case 'choice':
+      return s.hall?.goal != null
+    case 'drawing':
+      return !!s.hall?.opened
+    case 'evidence':
+      return !!s.hall?.proof
+    case 'duals':
+      return !!(s.found.proofCn && s.found.proofEn)
     case 'clue':
       return !!s.clue
     case 'piano':

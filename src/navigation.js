@@ -1,3 +1,4 @@
+import { hallStage, hallFootprints, gate } from './atrium.js'
 import { shore } from './tide.js'
 import { trainNav } from './rail.js'
 import { W, H, outdoor, indoor, station, roof, atHotel, atPlaza } from './level.js'
@@ -162,7 +163,11 @@ export class Navigation {
   }
 }
 const cache = []
+export function passage(h) {
+  return h.closed ? (cache[6] ??= new Navigation([...hallFootprints, gate])) : nav(hallStage)
+}
 export function nav(stage) {
+  if (stage === hallStage) return (cache[5] ??= new Navigation(hallFootprints))
   if (stage >= 16) return (cache[4] ??= new Navigation(shore))
   if (stage >= 10) return trainNav
   const i = stage === 6 ? 3 : atPlaza(stage) ? 2 : +atHotel(stage)

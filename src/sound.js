@@ -17,10 +17,18 @@ export class Sound {
     this.street = [this.music, this.rain]
     this.rail = [loop('assets/score.mp3'), loop('assets/train.mp3')]
     this.coast = [loop('assets/first-light.mp3'), loop('assets/quay.mp3')]
+    this.summit = [loop('assets/afterimage.mp3'), loop('assets/foyer.mp3')]
     this.update(false, false)
   }
   scene(mode) {
-    const pair = mode === 'tide' ? this.coast : mode === 'rail' ? this.rail : this.street
+    const pair =
+      mode === 'summit'
+        ? this.summit
+        : mode === 'tide'
+          ? this.coast
+          : mode === 'rail'
+            ? this.rail
+            : this.street
     if (pair[0] === this.music) return
     this.music.pause()
     this.rain.pause()

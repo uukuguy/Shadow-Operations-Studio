@@ -2,6 +2,7 @@ import { bothReceipts, mastery, challenges } from './connections.js'
 import { icon } from './icons.js'
 import { points } from './level.js'
 import { fact, caption } from './cases.js'
+import { decisions } from './press.js'
 import { endText } from './campaign.js'
 
 const photos = [
@@ -13,12 +14,19 @@ const photos = [
   ['平潮取景', '06:28', '转桥上的相机与岸边的潮尺对上了，镜头里的灯塔回到了原来的位置。'],
   ['完整画幅', '06:31', '船艉留下的白色尾迹一直延伸到黄色浮标。海岸在船尾的那一侧。'],
   ['海风来信', '06:40', '船上的照片已由双方分别存档。两份说明里，船终于向着同一方向航行。'],
+  ['红色文件夹', '09:10', '送稿人走进大厅，先扫了一眼采访团，再把文件夹换到左手。'],
+  ['双讲台', '09:12', '中美双方核验了同一份联合声明。上午的阳光已经照到发布台的金边上。'],
 ]
 export const photo = (index, full = false) =>
   `<div class="frame frame-${index} ${full ? 'fullPhoto' : ''}" role="img" aria-label="${photos[index][0]}"><i></i><span>${photos[index][1]}　/　${photos[index][0]}</span></div>`
 // Keep best results per route separately from the twelve rotating files.
 // A replay may replace an old investigation without erasing a rare route.
 const paths = {
+  summit: {
+    rows: { 0: '谨慎', 1: '冒险', 2: '多疑', 3: '沉稳' },
+    cols: { guard: '保全', watch: '守候', steer: '引导', feint: '收手', trail: '追单' },
+    hint: '签发即可保全。目击交接可得守候。让他避开队员再取证能达成引导。还可以记录他临时收手，或让白狐追查译单。一次行动优先记录追单，其次是收手。',
+  },
   tide: {
     // The source key denotes the one omitted log in each pair.
     rows: { exhibit: '灯塔 + 船', shipLog: '灯塔 + 馆', towerLog: '北馆 + 船' },
@@ -43,6 +51,7 @@ export function progress(mode, data) {
   )
 }
 function pathKey(s) {
+  if (s.hall) return [s.hall.mind.personality, s.exit]
   if (s.tide) return [s.source, s.exit]
   if (s.mode === 'city') return [s.entry, s.exit]
   return [
@@ -66,7 +75,9 @@ function routeTable(mode, data, activeKey) {
     })
     .join('')
   return `<details class="routeTable ${mode}"><summary>路线记录　${progress(mode, data)}<span>最高分与用时</span></summary>
-  <table><thead><tr><th>${mode === 'city' ? '入口' : '线索'}</th>${Object.values(cols)
+  <table><thead><tr><th>${mode === 'summit' ? '作风' : mode === 'city' ? '入口' : '线索'}</th>${Object.values(
+    cols,
+  )
     .map((x) => '<th>' + x + '</th>')
     .join('')}</tr></thead><tbody>${cells}</tbody></table>
   <div class="challengeRecord"><b>${badge ? icon('check', 15) : icon('diamond', 15)} ${challenges[mode]}</b><span>${badge ? '最佳　' + badge.rank + ' · ' + badge.score + ' 分　' + badge.time : '尚未达成'}</span></div>
@@ -87,6 +98,19 @@ export function routeResult(old, current) {
   return run.time === best.time ? '追平最佳' : '最快 ' + best.time
 }
 
+// Archive observed pose timestamps and the minimum needed to draw them.
+// This keeps a replay independent of the current game and save slot.
+function recording(s) {
+  if (!s.hall?.proof) return {}
+  const { who, identified, proof, receipt, earlier, drop } = s.hall
+  return {
+    recording: {
+      edition: s.edition,
+      hard: s.hard,
+      hall: { who, identified, proof, receipt, earlier, drop },
+    },
+  }
+}
 export function record(s, old, summary, time) {
   const story = endText(s)
   const best = Math.max(summary.total, old.best || 0)
@@ -114,6 +138,7 @@ export function record(s, old, summary, time) {
     evidence,
     file: caption(s),
     ...result,
+    ...(s.hall ? { decisions: s.hall.history, ...recording(s) } : {}),
     ...(s.tide ? { rides: s.tide.rides } : {}),
     ...(s.parallel ? { parallel: true } : {}),
     ...(badge[1] ? { medal: badge[0] } : {}),
@@ -128,15 +153,18 @@ export function record(s, old, summary, time) {
     logs: [saved, ...previous].slice(0, 12),
   }
 }
-export function readArchive(completed, active = 0) {
-  const archives = ['city', 'cityX', 'rail', 'railX', 'tide', 'tideX'].flatMap((k, i) =>
+export function reports(completed) {
+  return ['city', 'cityX', 'rail', 'railX', 'tide', 'tideX', 'summit', 'summitX'].flatMap((k, i) =>
     (completed[k]?.logs || []).map((x) => ({
       ...x,
       group: k,
-      mission: i < 2 ? '霓虹之下' : i < 4 ? '午夜特快' : '潮汐回廊',
+      mission: i < 2 ? '霓虹之下' : i < 4 ? '午夜特快' : i < 6 ? '潮汐回廊' : '请君入镜',
       difficulty: i % 2 ? '专家' : '标准',
     })),
   )
+}
+export function readArchive(completed, active = 0) {
+  const archives = reports(completed)
   const shots = photos
     .map(([title], i) => {
       const open =
@@ -144,10 +172,12 @@ export function readArchive(completed, active = 0) {
           ? completed.city || completed.cityX
           : i < 4
             ? completed.rail || completed.railX
-            : completed.tide || completed.tideX
+            : i < 8
+              ? completed.tide || completed.tideX
+              : completed.summit || completed.summitX
       return open
         ? `<button data-cmd="photo${i}" aria-label="回顾 · ${title}">${photo(i, true)}</button>`
-        : `<div class="negative">${icon('diamond', 17)}<span>完成第${i < 2 ? '一' : i < 4 ? '二' : '三'}关解锁</span></div>`
+        : `<div class="negative">${icon('diamond', 17)}<span>完成第${i < 2 ? '一' : i < 4 ? '二' : i < 8 ? '三' : '四'}关解锁</span></div>`
     })
     .join('')
   let html = `<div class="reel">${shots}</div>`
@@ -159,11 +189,14 @@ export function readArchive(completed, active = 0) {
   const selected = archives[active] || archives[0]
   html += `<label class="archivePick">行动报告 <select id="archiveList" aria-label="选择行动报告">${archives.map((d, i) => `<option value="${i}" ${i === active ? 'selected' : ''}>${d.mission}　·　${d.difficulty}　·　${d.file}</option>`).join('')}</select></label>`
   html += `<div class="report"><small>${selected.route}　/　${selected.time}　/　${selected.rank}　${selected.score} 分${selected.rides != null ? ' · 登桥 ' + selected.rides + ' 次' : selected.parallel ? ' · 同秒双签' : ''}${selected.medal ? ' · ' + selected.medal : ''}</small><p>${selected.story}</p></div>`
+  if (selected.recording)
+    html += `<button class="archiveReplay" data-cmd="archiveReplay">${icon('play', 16)} 回看物证</button>`
+  if (selected.decisions) html += decisions(selected.decisions)
   html += routeTable(selected.group.replace('X', ''), completed[selected.group], selected.key)
   html += `<div class="entries">${Object.entries(selected.evidence)
     .map(
       ([k, text]) =>
-        `<article><b>${icon('info', 15)} ${points[k]?.label || '记录'}</b>${text}</article>`,
+        `<article><b>${icon('info', 15)} ${points[k]?.label || { exchange: '交接', identify: '指认', trail: '回执', steer: '改道', feint: '收手', film: '主摄' }[k] || '记录'}</b>${text}</article>`,
     )
     .join('')}</div>`
   return html

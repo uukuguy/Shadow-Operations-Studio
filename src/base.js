@@ -1,4 +1,4 @@
-import { photoPage, readArchive, progress } from './archive.js'
+import { photoPage, readArchive, reports, progress } from './archive.js'
 import { icon } from './icons.js'
 import { kitNames, missionName } from './campaign.js'
 
@@ -28,6 +28,14 @@ const missions = [
     '一张照片，两种说法。搭上转桥，借灯塔与潮尺还原科考船的航向。',
     'tide',
   ],
+  [
+    'summit',
+    '04',
+    '请君入镜',
+    '国际会展中心　/　09:10',
+    '中美联合发布会前，有人带来一页不同的译文。让他自己走进你的镜头。',
+    'atrium',
+  ],
 ]
 export const avatar = (id) =>
   '<div class="avatar ' +
@@ -52,7 +60,17 @@ const cast = [
     '中美联合海洋观测项目的中方首席科学家。她在科考船上守了一夜，知道露出水面的第一枚浮标有多重要。',
   ],
 ]
-export function setupBase({ store, start, resume, prefs, persist, help, audio, playDial }) {
+export function setupBase({
+  store,
+  start,
+  resume,
+  prefs,
+  persist,
+  help,
+  audio,
+  playDial,
+  playEvidence,
+}) {
   const root = $('base')
   let page = 'home',
     active = 0
@@ -62,7 +80,7 @@ export function setupBase({ store, start, resume, prefs, persist, help, audio, p
   function render() {
     const saved = store.read('resume') || store.read('auto') || store.read('manual')
     const completed = store.read('records') || {}
-    root.querySelector('.baseFoot span').textContent = store.temporary ? '临时存档 · 仅本页' : 'V 4.0.0'
+    root.querySelector('.baseFoot span').textContent = store.temporary ? '临时存档 · 仅本页' : 'V 5.0.0'
     root.dataset.page = page
     $('musicbtn').innerHTML = icon(prefs.sound ? 'audio' : 'muted')
     let html = ''
@@ -77,13 +95,13 @@ export function setupBase({ store, start, resume, prefs, persist, help, audio, p
         ['prefs', '游戏设置', 'settings'],
       ]
       if (saved) links.unshift(['resume', '继续行动', 'play'])
-      html = `<div class="baseNav">${intro}<nav aria-label="主菜单">${links.map(([k, title, g], i) => `<button data-cmd="${k}" id="home-${k}" class="${i ? '' : 'lead'}">${icon(g, 19)}<b>${title}</b>${k === 'resume' ? '<small>' + missionName(saved.s) + '</small>' : ''}<span>›</span></button>`).join('')}</nav></div>`
+      html = `<div class="baseNav">${intro}<nav aria-label="主菜单">${links.map(([k, title, g], i) => `<button data-cmd="${k}" id="home-${k}" class="${i ? '' : 'lead'}">${icon(g, 19)}<b>${title}</b>${k === 'choose' ? '<small class="newFile">04 请君入镜</small>' : k === 'resume' ? '<small>' + missionName(saved.s) + '</small>' : ''}<span>›</span></button>`).join('')}</nav></div>`
     } else if (page === 'choose' || page === 'challenge') {
       const hard = page === 'challenge'
       html = sub(
         hard ? '挑战模式' : '任务选择',
         hard ? 'EXPERT MODE' : 'MISSION SELECT',
-        `<div class="missionTiles">${missions.map(([key, no, title, loc, desc]) => `<button data-cmd="${key}" id="start-${key}" class="tile ${key}"><div class="art"><span>MISSION　${no}</span></div><div class="copy"><small>${loc}</small><h3>${title}</h3><p>${desc}</p><div><b>${hard ? '挑战专家' : '进入行动'}　→</b><small>${completed[key + (hard ? 'X' : '')]?.best ? '路线 ' + progress(key, completed[key + (hard ? 'X' : '')]) + '　最佳 ' + completed[key + (hard ? 'X' : '')].best : '未完成'}</small></div></div></button>`).join('')}</div><div class="legacy">${hard ? '巡逻更快，暴露更容易。列车限时 3 分 30 秒，海事馆限时 2 分 35 秒，转桥调度次数减半。' : '<button data-cmd="classic" id="start-classic">首版回顾　/　霓虹之下 · 短流程　↗</button>'}</div>`,
+        `<div class="missionTiles">${missions.map(([key, no, title, loc, desc]) => `<button data-cmd="${key}" id="start-${key}" class="tile ${key}"><div class="art"><span>MISSION　${no}</span></div><div class="copy"><small>${loc}</small><h3>${title}</h3><p>${desc}</p><div><b>${hard ? '挑战专家' : '进入行动'}　→</b><small>${completed[key + (hard ? 'X' : '')]?.best ? '路线 ' + progress(key, completed[key + (hard ? 'X' : '')]) + '　最佳 ' + completed[key + (hard ? 'X' : '')].best : '未完成'}</small></div></div></button>`).join('')}</div><div class="legacy">${hard ? '巡逻更快，暴露更容易。列车限时 3 分 30 秒，海事馆限时 2 分 35 秒，转桥调度次数减半。第四关 66 秒，送稿人看得更远、记得更久。' : '<button data-cmd="classic" id="start-classic">首版回顾　/　霓虹之下 · 短流程　↗</button>'}</div>`,
       )
     } else if (page === 'agents') {
       const bios = cast.slice(0, 3)
@@ -114,7 +132,7 @@ export function setupBase({ store, start, resume, prefs, persist, help, audio, p
         '游戏设置',
         'PREFERENCES',
         `<div class="basePrefs"><label>配乐<input type="range" min="0" max="1" step=".01" data-pref="music" value="${prefs.music}"></label><label>环境与音效<input type="range" min="0" max="1" step=".01" data-pref="effect" value="${prefs.effect}"></label>${[
-          ['cones', '显示巡逻视野'],
+          ['cones', '显示观察视野'],
           ['rain', '雨滴、波光与海鸥'],
         ]
           .map(
@@ -153,9 +171,15 @@ export function setupBase({ store, start, resume, prefs, persist, help, audio, p
     const key = e.target.closest('[data-cmd]')?.dataset.cmd
     if (!key) return
     audio.cue()
+    if (key === 'archiveReplay') {
+      const logs = reports(store.read('records') || {})
+      const clip = (logs[active] || logs[0])?.recording
+      if (clip) playEvidence(clip)
+      return
+    }
     if (key === 'dial') return playDial()
     if (key === 'resume') return resume()
-    if (['tide', 'rail', 'city', 'campaign', 'classic'].includes(key)) {
+    if (['summit', 'tide', 'rail', 'city', 'campaign', 'classic'].includes(key)) {
       start(key === 'campaign' ? 'city' : key, page === 'challenge')
       return
     }

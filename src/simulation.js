@@ -1,3 +1,6 @@
+import { hallStage, dutyPosts } from './atrium.js'
+import { openHall, useHallSkill, hallAction, hallWait, hallStepTick, hallReport } from './summit.js'
+import { passage } from './navigation.js'
 import { paces, paceOf, besideWalker, noiseRadius, distant, cycleLength } from './stride.js'
 import { signalReady } from './signals.js'
 import { workAngle } from './gestures.js'
@@ -93,23 +96,25 @@ function makeGuards(stage, edition = 0) {
     }
   })
 }
-function deploy(stage, mode) {
+function deploy(stage, mode, edition = 0) {
   const start =
-    stage >= 16
-      ? tideStarts
-      : stage >= 10
-        ? railStarts
-        : stage === 6
-          ? roofStarts
-          : [4, 8].includes(stage)
-            ? plazaStarts
-            : [5, 9].includes(stage)
-              ? starts[1]
-              : stage === 7
-                ? starts[0]
-                : mode === 'city' && stage === 1
-                  ? rejoin
-                  : starts[Math.max(0, stage - 1)]
+    stage === hallStage
+      ? dutyPosts(edition)
+      : stage >= 16
+        ? tideStarts
+        : stage >= 10
+          ? railStarts
+          : stage === 6
+            ? roofStarts
+            : [4, 8].includes(stage)
+              ? plazaStarts
+              : [5, 9].includes(stage)
+                ? starts[1]
+                : stage === 7
+                  ? starts[0]
+                  : mode === 'city' && stage === 1
+                    ? rejoin
+                    : starts[Math.max(0, stage - 1)]
   return start.map(([x, y], i) => ({
     cover: mode === 'classic' ? null : { x, y },
     id: i,
@@ -117,7 +122,7 @@ function deploy(stage, mode) {
     cool: [0, 0, 0],
     x,
     y,
-    face: stage === 3 ? 2.3 : -0.58,
+    face: stage === hallStage && i === 0 ? Math.atan2(666 - y, 790 - x) : stage === 3 ? 2.3 : -0.58,
     stride: 0,
     orders: [],
     cd: 0,
@@ -129,12 +134,13 @@ function deploy(stage, mode) {
   }))
 }
 export function initial(hard = false, mode = 'classic', edition = 0) {
-  const stage = mode === 'tide' ? 16 : mode === 'rail' ? 10 : 0
+  const stage = mode === 'summit' ? hallStage : mode === 'tide' ? 16 : mode === 'rail' ? 10 : 0
   return {
     stage,
     mode,
     edition,
     ...(mode === 'tide' ? { tide: tideState(edition, hard) } : {}),
+    ...(mode === 'summit' ? { hall: openHall(edition, hard) } : {}),
     returns: {},
     returnTo: null,
     found: {},
@@ -148,7 +154,7 @@ export function initial(hard = false, mode = 'classic', edition = 0) {
     hard,
     tick: 0,
     stageTick: 0,
-    team: deploy(stage, mode),
+    team: deploy(stage, mode, edition),
     guards: makeGuards(stage, mode === 'classic' ? 0 : edition),
     clue: false,
     window: 0,
@@ -208,7 +214,8 @@ export function order(s, id, p, key = null, append = false) {
   const a = s.team[id]
   if (a.gone || s.end || (key && !objectives(s).includes(key))) return false
   if (s.puzzle || (key && points[key].who != null && points[key].who !== id)) return false
-  const map = nav(s.stage)
+  if (s.hall && a.inLift && !append) return false
+  const map = s.hall ? passage(s.hall) : nav(s.stage)
   const boarded = !append && onBoard(a)
   const start = append && a.orders.length ? a.orders.at(-1).dest : boarded || a
   const dest = key ? where(points[key]) : s.tide && distance(p, hub) < 66 ? where(hub) : map.nearest(p)
@@ -242,6 +249,7 @@ export function order(s, id, p, key = null, append = false) {
 export function cast(s, id, target) {
   let a = s.team[id]
   if (s.end || s.puzzle || a.cd > 0 || a.gone) return false
+  if (s.hall) return useHallSkill(s, id)
   const skill = operatives[id]
   if (id === 2) {
     const p = target && nav(s.stage).nearest(target)
@@ -266,6 +274,7 @@ export function cast(s, id, target) {
   return true
 }
 export function boost(s, id, slot) {
+  if (s.hall) return false
   const a = s.team[id]
   if (!a || s.end || s.puzzle || a.gone || a.cool[slot] > 0 || !advanced[id][slot]) return false
   const [name, , seconds, cd] = advanced[id][slot]
@@ -395,6 +404,15 @@ export function sees(s, g, a) {
   return nav(s.stage).clear(g, a, false)
 }
 function observe(s, a) {
+  if (s.hall) {
+    a.risk = 0
+    a.seen = false
+    if (a.inLift && a.orders[0]?.key !== 'liftDoor') {
+      a.inLift = false
+      delete s.hall.liftStart
+    }
+    return
+  }
   let level = 0,
     watcher = null
   for (let g of s.guards) {
@@ -489,6 +507,7 @@ export function answer(s, choice) {
   return true
 }
 function solveTask(s, a, k) {
+  if (s.hall) return hallAction(s, a, k)
   if (s.tide) {
     if (coastTask(s, k)) advance(s)
     return
@@ -577,6 +596,7 @@ function interact(s, a, o, onTask) {
     return
   }
   turn(a, workAngle(s, a, k), 10)
+  if (s.hall && hallWait(s, a, o)) return
   if (k === 'tape' && (!s.window || (s.operator === a.id && !playback(s)))) {
     o.work = 0
     return
@@ -731,7 +751,7 @@ export function step(s, onTask) {
           walk(
             a,
             o.path[0],
-            (s.team[0].active > 0 ? 85 : 105) *
+            (!s.hall && s.team[0].active > 0 ? 85 : 105) *
               (a.id === 1 ? 1.06 : 1) *
               (s.mode === 'rail' ? 2.15 : 1) *
               (s.team[0].boosts[0] ? 1.45 : 1) *
@@ -763,6 +783,10 @@ export function step(s, onTask) {
       observe(s, a)
       if (s.end) return
     }
+  }
+  if (s.hall) {
+    hallStepTick(s)
+    return
   }
   if (delivering && !s.sealTime) {
     if (s.tide) coastExpiry(s)
@@ -806,6 +830,7 @@ export class Timeline {
   }
 }
 export function report(s, rewinds) {
+  if (s.hall) return hallReport(s, rewinds || 0)
   const par = s.tide ? 155 : s.mode === 'rail' ? 210 : s.mode === 'city' ? 300 : 120
   const achievements = [
     ['无声行动', !s.alarms],
@@ -838,7 +863,7 @@ export function report(s, rewinds) {
 // Stop at the first scene change. Never write the branch into the real history.
 export function simulatePlan(source, plans, seconds = 12) {
   const state = structuredClone({ ...source, events: [] })
-  if (state.mode === 'rail' || state.tide) state.began ??= state.tick
+  if (state.mode === 'rail' || state.tide || state.hall) state.began ??= state.tick
   const missed = launch(state, plans)
   let frames = [],
     alarmAt = null,

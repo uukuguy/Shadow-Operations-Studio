@@ -134,6 +134,27 @@ export class Foley {
     if (chime(s)?.active && s.stageTick % 480 === 150) this.emit(ctx, 'chime', gain * 0.16, 0.33)
     if (s.tide && s.tide.hand % 360 === 241 && !s.tide.locked) this.emit(ctx, 'lever', gain * 0.14, 0)
     if (s.stage === 18 && Math.round(s.sync * 30) === 55) this.emit(ctx, 'shutter', gain * 0.25, 0)
+    if (s.hall) {
+      const h = s.hall
+      const p = view.screen(h.courier)
+      const pan = (2 * p.x) / view.width - 1
+      const age = s.tick - h.from
+      if (h.rotate && s.tick === h.rotate.start + 2) this.emit(ctx, 'lever', gain * 0.19, 0, 0.83)
+      if (h.photo?.tick === s.tick && h.proof?.method !== 'trace')
+        this.emit(ctx, 'shutter', gain * 0.28, pan)
+      if (
+        (h.phase === 'offer' && age === 15) ||
+        (h.phase === 'recoil' && age === 3) ||
+        (h.phase === 'map' && age === 12) ||
+        (h.phase === 'release' && age === 8)
+      )
+        this.emit(ctx, 'paper', gain * 0.25, pan, h.phase === 'recoil' ? 1.22 : 0.92)
+      if (h.courier.moving && Math.abs(pan) < 1.12 && p.y >= 0 && p.y < view.height + 52) {
+        const step = Math.floor(h.courier.stride / Math.PI)
+        if (step !== this.strike) this.emit(ctx, 'stone', gain * 0.083, pan, 0.93 + (step % 2) * 0.055)
+        this.strike = step
+      }
+    }
     for (const a of s.team) {
       if (a.gone) continue
       const screen = view.screen(a)
@@ -152,13 +173,15 @@ export class Foley {
       const gait = bridge ? 0 : paceOf(a)
       const type = bridge
         ? 'wood'
-        : s.tide || s.mode === 'rail'
+        : s.hall || s.tide || s.mode === 'rail'
           ? 'stone'
           : atHotel(s.stage)
             ? 'carpet'
             : 'wet'
       const volume =
-        [0.08, 0.035, 0.14][gait] * (a.id === focus ? 1 : 0.65) * (s.team[0].active ? 0.48 : 1)
+        [0.08, 0.035, 0.14][gait] *
+        (a.id === focus ? 1 : 0.65) *
+        (!s.hall && s.team[0].active ? 0.48 : 1)
       const pitch = [1, 1.08, 0.94][a.id] + 0.028 * Math.sin(s.tick)
       this.emit(ctx, type, volume * gain, pan, pitch)
     }

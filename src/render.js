@@ -1,3 +1,4 @@
+import { galleryFloor, hallPeople, hallCharacter, hallOverlays, subject } from './gallery.js'
 import { signals } from './signals.js'
 import { paceOf, noiseRadius, besideWalker, canopy, draftPace } from './stride.js'
 import { afterHours, chime, playback } from './connections.js'
@@ -25,7 +26,7 @@ import {
   objectives,
 } from './level.js'
 import { coneAngle, DT } from './simulation.js'
-import { nav, clamp, distance } from './navigation.js'
+import { nav, passage, clamp, distance } from './navigation.js'
 import { character, actor, glow, oval, line, crowd } from './actors.js'
 
 const gold = '#ffce65',
@@ -140,7 +141,7 @@ function teamLabel(c, a, u, selected, col) {
 // Ease team-mates into parallel lanes at a shared footprint. These are
 // drawing offsets only; waypoint, vision, cover and route timing stay exact.
 export function spaceTeam(s, u) {
-  const team = s.team.filter((a) => !a.gone)
+  const team = s.team.filter((a) => !a.gone && !a.inLift)
   if (s.mode === 'classic') return team
   const angle = s.tide ? bridgeClock(s).rotation : 0
   return team.map((a) => {
@@ -289,13 +290,16 @@ export class View {
       plaza = atPlaza(s.stage),
       roof = s.stage === 6,
       train = s.mode === 'rail',
-      map = nav(s.stage)
-    const u = train
-      ? clamp(1.8 / k, 1.65, 2.38)
-      : clamp(1 / k, 0.86, 1.7) * (hotel || plaza || roof ? 1.16 : 1)
+      map = s.hall ? passage(s.hall) : nav(s.stage)
+    const u = s.hall
+      ? 1.32
+      : train
+        ? clamp(1.8 / k, 1.65, 2.38)
+        : clamp(1 / k, 0.86, 1.7) * (hotel || plaza || roof ? 1.16 : 1)
     this.u = u
     c.setTransform(k * ratio, 0, 0, k * ratio, -k * ratio * this.left, -k * ratio * this.top)
     if (train) trainScene(this, s, t)
+    else if (s.hall) galleryFloor(this, s, t, ui)
     else if (s.tide) {
       chartFrame(this, s)
       marina(this, s, t, ui)
@@ -354,7 +358,7 @@ export class View {
       }
     }
     c.save()
-    const front = ui.intel ? [] : foreground(s)
+    const front = ui.intel || s.hall ? [] : foreground(s)
     clipForeground(c, front)
     if (!ui.intel && s.mode === 'classic') {
       c.beginPath()
@@ -382,7 +386,7 @@ export class View {
       oval(c, x, y, 260, 260, '#ffd28823', '#ffbb67', 1 / k)
       for (let g of s.guards) if (distance(g, ui.pointer) <= 260) ring(c, g, gold, true, t, u)
     }
-    if (ui.plans?.[2]) {
+    if (!s.hall && ui.plans?.[2]) {
       const { x, y } = ui.plans[2]
       oval(c, x, y, 260, 260, '#ffd28818', '#ffbb67', 1 / k)
       oval(c, x, y, 14, 14, '#ffb65699', '#ffcf74', 2 / k)
@@ -395,7 +399,13 @@ export class View {
     }
     if (s.shield) oval(c, s.shield.x, s.shield.y, 135, 135, '#57fff41c', '#6ff3df', 2 / k)
     if (s.team[1].boosts[1]) oval(c, s.team[1].x, s.team[1].y, 260, 260, '#fba9ce14', '#fba9ce', 1 / k)
-    const people = s.mode === 'classic' ? (hotel ? [] : crowd(t)) : inhabitants(s, t)
+    const people = s.hall
+      ? hallPeople(s)
+      : s.mode === 'classic'
+        ? hotel
+          ? []
+          : crowd(t)
+        : inhabitants(s, t)
     if (plaza && (ui.intel || ui.selected.some((i) => draftPace(s.team[i]) === 1))) {
       c.save()
       c.setLineDash([4 / k, 6 / k])
@@ -414,6 +424,7 @@ export class View {
     for (let key of objectives(s)) {
       let p = points[key],
         color = p.side ? '#a1cfff' : gold
+      if (p.remote) continue
       if (
         !s.team.some(
           (a) =>
@@ -458,7 +469,7 @@ export class View {
       if (
         paceOf(a) === 2 &&
         !onBoard(a) &&
-        !s.team[0].active &&
+        (s.hall || !s.team[0].active) &&
         !(a.id === 1 && a.active) &&
         (ui.paused || a.moving)
       ) {
@@ -523,7 +534,8 @@ export class View {
       }
     const group = [...people, ...s.guards, ...visibleTeam].sort((a, b) => a.y - b.y)
     for (let a of group) {
-      if (a.x < this.left - 75 || a.x > this.left + this.width / k + 75) continue
+      if (a.x < this.left - 125 || a.x > this.left + this.width / k + 125) continue
+      if (s.hall && hallCharacter(c, a, s, u, this.images)) continue
       if (s.mode !== 'classic') {
         const size = a.guard
           ? u * 0.94
@@ -724,6 +736,7 @@ export class View {
           text(c, a.x, a.y + 26 * u, '等待机关', 13 * u, gold, 'sans-serif')
       }
     }
+    if (s.hall) hallOverlays(this, s, ui)
     if (ui.paused && ui.warning && !ui.previewing && !ui.aim) {
       const w = ui.warning
       const x = w.x,
@@ -742,7 +755,7 @@ export class View {
       text(c, 0, 24, label, 12, fill, 'sans-serif')
       c.restore()
     }
-    if (!hotel && !train && !s.tide && ui.rain) this.rain(t, s)
+    if (!hotel && !train && !s.tide && !s.hall && ui.rain) this.rain(t, s)
     if (ui.box) {
       const { x, y, w, h } = ui.box
       c.setTransform(ratio, 0, 0, ratio, 0, 0)
@@ -810,7 +823,7 @@ export class View {
     c.setTransform(396 / W, 0, 0, 248 / H, 0, 0)
     c.fillStyle = '#304655'
     c.fillRect(0, 0, W, H)
-    for (let poly of nav(s.stage).polys) {
+    for (let poly of (s.hall ? passage(s.hall) : nav(s.stage)).polys) {
       path(c, poly)
       c.closePath()
       c.fillStyle = '#0e1c26'
@@ -832,10 +845,16 @@ export class View {
     c.lineWidth = 3
     c.stroke()
     if (s.tide) bridgeRadar(c, s)
+    if (s.hall && s.hall.phase !== 'gone') {
+      const a = subject(s.hall)
+      oval(c, a.x, a.y, 34, 34, '#ff9e67', '#582516', 8)
+      oval(c, a.x, a.y, 16, 16, '#ad371a')
+    }
     for (let g of s.guards) oval(c, g.x, g.y, 18, 18, red, '#471c22', 6)
     for (let a of s.team) if (!a.gone) oval(c, a.x, a.y, 24, 24, operatives[a.id].color, '#10313c', 6)
     for (let k of objectives(s)) {
       let p = points[k]
+      if (p.remote) continue
       c.save()
       c.translate(p.x, p.y)
       c.rotate(0.785)

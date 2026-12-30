@@ -26,6 +26,17 @@ const paths = [
   'assets/action1.webp',
   'assets/action2.webp',
   'assets/sedan.webp',
+  'assets/atrium.webp',
+  'assets/press0.webp',
+  'assets/press1.webp',
+  'assets/press2.webp',
+  'assets/press3.webp',
+  'assets/press4.webp',
+  'assets/press5.webp',
+  'assets/press6.webp',
+  'assets/fixtures.webp',
+  'assets/press7.webp',
+  'assets/press8.webp',
 ]
 const cast = [8, 9, 10, 11, 12, 13, 14, 15, 19, 20, 21]
 const sheets = {
@@ -33,6 +44,7 @@ const sheets = {
   city: [0, 1, 2, 16, 22, ...cast],
   rail: [3, 4, 5, 6, 7, 17, ...cast],
   tide: [18, ...cast],
+  summit: [23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, ...cast],
 }
 
 export function artwork(panel) {

@@ -1,6 +1,6 @@
 {
   "name": "shadow-operations-studio",
-  "version": "4.0.0",
+  "version": "5.0.0",
   "type": "module",
   "private": true,
   "scripts": {
@@ -8,10 +8,12 @@
     "test": "node --test tests/*.test.js",
     "build": "node build.mjs",
     "test:browser": "node tests/browser.mjs && node tests/campaign.mjs && node tests/coast.mjs && node tests/dial.mjs",
-    "test:layout": "node tests/loading.mjs && node tests/capture.mjs && node tests/viewports.mjs",
+    "test:layout": "node tests/loading.mjs && node tests/capture.mjs && node tests/viewports.mjs && node tests/summit-layout.mjs && node tests/summit-web.mjs",
     "test:touch": "node tests/campaign.mjs --touch && node tests/campaign.mjs --touch --portrait && node tests/coast.mjs --touch && node tests/coast.mjs --touch --portrait && node tests/dial.mjs --touch",
     "test:offline": "node tests/offline.mjs",
-    "test:routes": "node tests/itineraries.mjs && node tests/routes.mjs",
+    "test:routes": "node tests/itineraries.mjs && node tests/routes.mjs && node tests/atrium.mjs",
+    "test:summit": "node tests/summit.mjs",
+    "test:summit-touch": "node tests/summit.mjs --touch && node tests/summit.mjs --touch --portrait",
     "test:expert": "node tests/coast.mjs --hard",
     "test:precision": "node tests/manual.mjs && node tests/ensemble.mjs",
     "test:precision-touch": "node tests/ensemble.mjs --touch && node tests/ensemble.mjs --touch --portrait --front"

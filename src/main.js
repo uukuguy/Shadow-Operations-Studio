@@ -1,3 +1,17 @@
+import {
+  decisions,
+  hallIntro,
+  installPress,
+  updatePress,
+  hallHelp,
+  identifyPanel,
+  afterIdentity,
+  guidedChoice,
+  pressBoard,
+} from './press.js'
+import { hallSkills, halls, hallPhases, hallLeft, sessionAt, ongoing } from './atrium.js'
+import { subject } from './gallery.js'
+import { nameGuest, recordCamera } from './summit.js'
 import { artwork } from './artwork.js'
 import { fieldManual, openingDraft } from './manual.js'
 import { signals, missingSignal } from './signals.js'
@@ -101,6 +115,7 @@ const frozen = () => ui.paused || !safe() || !$('rewinds').hidden
 const picture = avatar
 const keycap = (t) => '<kbd>' + t + '</kbd>'
 const active = () => s.team.filter((a) => !a.gone && (ui.all || (ui.subset || [ui.id]).includes(a.id)))
+const equipment = (i) => (s.hall ? hallSkills[i] : operatives[i])
 const isRail = () => s.mode === 'rail'
 const isClassic = () => s.mode === 'classic'
 function sceneAudio() {
@@ -135,6 +150,7 @@ function persist() {
   refresh()
 }
 function makeHud() {
+  installPress($('hallDock'), $('hallScope'), hallControl)
   for (let [id, k] of Object.entries({
     intel: 'layers',
     help: 'help',
@@ -308,13 +324,15 @@ function predict() {
   bar.hidden = false
   const finish = { stage: '完成本段', won: '成功', late: '超时', lost: '中断' }
   const status =
-    alarmAt != null
-      ? '预计 ' + alarmAt.toFixed(1) + 's 警报'
-      : finish[end]
-        ? '预计 ' + forecast.until.toFixed(1) + 's ' + finish[end]
-        : forecast.missed.length
-          ? '有技能未生效'
-          : forecast.until.toFixed(0) + 's 内无新警报'
+    s.hall && !end
+      ? forecastSummary(frames.at(-1))
+      : alarmAt != null
+        ? '预计 ' + alarmAt.toFixed(1) + 's 警报'
+        : finish[end]
+          ? '预计 ' + forecast.until.toFixed(1) + 's ' + finish[end]
+          : forecast.missed.length
+            ? '有技能未生效'
+            : forecast.until.toFixed(0) + 's 内无新警报'
   bar.innerHTML =
     '<div><b>路线预演</b><span id="ahead"></span><span id="predictedResult" style="color:' +
     (alarmAt != null || end === 'lost' || end === 'late'
@@ -407,6 +425,18 @@ function refresh() {
   ui.selected = active().map((a) => a.id)
   $('game').classList.toggle('rail', isRail())
   $('game').classList.toggle('pier', !!s.tide)
+  $('game').classList.toggle('summit', !!s.hall)
+  $('hallScope').hidden = $('hallDock').hidden = !s.hall
+  for (let i = 0; i < 3; i++) {
+    const b = $('skill' + i),
+      d = equipment(i)
+    b.ariaLabel = d.skill
+    b.dataset.tip = `<b>${d.skill} · Q</b><br>${d.info}<br>冷却 ${d.cd} 秒`
+    if (b.dataset.skill !== d.skill) {
+      b.dataset.skill = d.skill
+      b.innerHTML = ''
+    }
+  }
   $('game').classList.toggle('isPaused', ui.paused)
   $('brief').querySelector('strong').textContent = missionName(s)
   $('brief').querySelector('.eyebrow').innerHTML = '<i class="stripes"></i>MISSION ' + number(s)
@@ -415,6 +445,10 @@ function refresh() {
     const count = Object.keys(ui.plans).filter((k) => k.includes('.')).length
     $('kit').innerHTML =
       `<button id="kitOpen" data-tip="切换队员与规划技能 · E">${icon('layers', 15)}${operatives[ui.id].name}技能${count ? ' +' + count : '　E'}</button><button id="teamOpen" data-tip="多选队员与编组 · G">${icon('team', 15)}编组${ui.selected.length > 1 ? ' ' + ui.selected.length : ''}</button><button id="syncOpen" data-tip="协同时间轴 · T，调整出发时间与自动对时">${icon('clock', 15)}协同　T</button>`
+    if (s.hall) {
+      $('kitOpen').innerHTML = icon('layers', 15) + '研判台　E'
+      $('kitOpen').dataset.tip = '现场记录、主摄、队员技能与目标 · E'
+    }
     $('kitOpen').onclick = showKit
     $('teamOpen').onclick = groups
     $('syncOpen').onclick = schedule
@@ -429,7 +463,13 @@ function refresh() {
   $('district').onclick = () =>
     s.returnTo ? transfer(s.returnTo.stage) : districtPanel(s, dialog, transfer)
   $('district').dataset.tip = '城市区域地图 · D'
-  $('timer').title = s.tide ? '距渡船开航' : isRail() ? '距离终点站' : '行动时间'
+  $('timer').title = s.hall
+    ? '距离发布会开场或替换页上台'
+    : s.tide
+      ? '距渡船开航'
+      : isRail()
+        ? '距离终点站'
+        : '行动时间'
   $('pause').innerHTML = icon(ui.paused ? 'play' : 'pause', 16)
   $('pause').dataset.tip = ui.paused ? '同步执行 · 空格' : '战术暂停 · 空格'
   $('pause').ariaLabel = ui.paused ? '同步执行' : '战术暂停'
@@ -515,7 +555,7 @@ function updateWarning(teaching = false) {
   const button = $('predict')
   if (isClassic() || !ui.paused || !button || s.end || s.puzzle || !$('syncOpen')) return
   const moving = s.team.filter((a) => a.orders.length)
-  const t = moving.length ? timeline(s, takePlan(s, ui.plans), 12) : null
+  const t = moving.length && !s.hall ? timeline(s, takePlan(s, ui.plans), 12) : null
   const risk = !!(t && danger(t))
   const missing = moving.find((a) => missingSignal(s, s.team, a.orders[0]))
   if (missing) {
@@ -560,17 +600,23 @@ function updateHud() {
   const done = s.team.filter((a) => a.gone).length
   const rail = isRail() ? railClock(s) : null
   const coast = s.tide ? bridgeClock(s) : null
-  const timed = rail || coast
+  const timed =
+    rail ||
+    coast ||
+    (s.hall
+      ? { left: Math.min(hallLeft(s), s.hall.alarm == null ? Infinity : (s.hall.alarm - s.tick) / 30) }
+      : null)
   if (ui.stopTick && $('cancelCut'))
     $('cancelCut').querySelector('b').textContent =
       Math.max(0, (ui.stopTick - s.tick) * DT).toFixed(1) + 's'
   const tick = clock(timed ? Math.ceil(timed.left) : time())
-  $('timer').classList.toggle('urgent', !!timed && timed.left < 45)
+  $('timer').classList.toggle('urgent', !!timed && timed.left < (s.hall ? 18 : 45))
   if ($('timer').textContent !== tick) $('timer').textContent = tick
   const risk = Math.max(...s.team.filter((a) => !a.gone).map((a) => a.risk), 0)
   let status =
     risk >= 1 ? '已暴露' : risk > 0 ? '受关注' : ui.intel ? '情报视图' : s.hard ? '专家潜行' : '隐蔽中'
-  $('game').classList.toggle('alert', risk >= 1)
+  if (s.hall) status = s.hall.alarm ? '抢先签发' : sessionAt(s.tick)
+  $('game').classList.toggle('alert', risk >= 1 || !!s.hall?.alarm)
   if ($('status').textContent !== status) {
     $('status').innerHTML = icon(risk ? 'eye' : ui.intel ? 'layers' : 'stealth', 15) + status
     $('status').style.color = risk >= 1 ? 'var(--danger)' : risk ? 'var(--b)' : 'var(--a)'
@@ -583,6 +629,10 @@ function updateHud() {
   }
   const phase = [
     s.mode,
+    s.hall?.phase,
+    s.hall?.drop,
+    s.hall?.goal,
+    s.hall?.identified,
     chime(s)?.left,
     chime(s)?.active,
     s.stage === 18 && simultaneousReadings(s),
@@ -641,7 +691,7 @@ function updateHud() {
         coast.next +
         's'
     }
-    $('routeInfo').hidden = !timed
+    $('routeInfo').hidden = !rail && !coast
     let title = [
       steps[0].hint,
       steps[1].hint,
@@ -678,7 +728,7 @@ function updateHud() {
       '</button>'
     $('goal').onclick = () => guide(false)
     $('bonus').onclick = () => guide(true)
-    const marks = objectives(s)
+    const marks = objectives(s).filter((k) => !points[k].remote)
     const markerStamp = [
       s.mode,
       s.stage,
@@ -774,8 +824,8 @@ function updateHud() {
             ? '生效 ' + Math.ceil(a.active) + 's'
             : a.cd > 0
               ? Math.ceil(a.cd) + 's'
-              : operatives[i].skill
-    if (btn.textContent !== text) btn.innerHTML = icon(operatives[i].icon, 15) + text
+              : equipment(i).skill
+    if (btn.textContent !== text) btn.innerHTML = icon(equipment(i).icon, 15) + text
     btn.classList.toggle('using', !!(a.active || ui.plans[i] || (i === 2 && ui.aim)))
     btn.disabled = a.gone
   }
@@ -783,7 +833,7 @@ function updateHud() {
 function markers() {
   // If a target would be obscured by the HUD (especially after zoom or on
   // phones), slide its label to the nearest unoccupied spot inside the view.
-  const labels = objectives(s)
+  const labels = objectives(s).filter((k) => !points[k].remote)
   const busy = s.team.flatMap((a) => (a.orders[0]?.key && a.orders[0].work > 0 ? [a.orders[0].key] : []))
   const key = [
     busy.join(),
@@ -794,6 +844,7 @@ function markers() {
     view.k,
     ui.paused,
     ui.aim,
+    s.hall && ui.mind ? $('mindRead').offsetHeight : 0,
     labels.join(),
     s.stage,
   ].join('/')
@@ -801,6 +852,9 @@ function markers() {
   previousMarkerKey = key
   const blocks = [
     'carBar',
+    'hallScope',
+    'hallDock',
+    'mindRead',
     'kit',
     'routeInfo',
     'district',
@@ -836,7 +890,7 @@ function markers() {
     el.classList.toggle('off', off)
     el.classList.toggle('compact', compact)
     if (compact) {
-      const w = side ? 20 : 62,
+      const w = side ? 20 : s.hall && view.width < 480 && view.height <= 675 ? 47 : 62,
         h = 19
       let px = clamp(x, w + 4, view.width - w - 4),
         py = clamp(p.y - 4, h + 3, view.height - h - 4),
@@ -870,6 +924,7 @@ function markers() {
   }
 }
 function showMap() {
+  if (s.hall) return hallControl('mind')
   if (s.tide) {
     stopForecast()
     if (!ui.paused) pause()
@@ -899,6 +954,8 @@ function focusCar(i, immediate = false) {
   stamp = ''
 }
 function guide(bonus) {
+  if (s.hall && bonus) return hallControl(s.hall.proof ? 'evidence' : 'board')
+  if (s.hall) releaseCamera()
   if (!isClassic()) {
     let list = objectives(s).filter((k) => !!points[k].side === bonus)
     if (!list.length) list = objectives(s)
@@ -1000,6 +1057,7 @@ function groups() {
   )
 }
 function showKit() {
+  if (s.hall) return hallControl('board')
   if (isClassic()) return
   kitPanel(
     s,
@@ -1071,8 +1129,8 @@ function skill(id) {
     refresh()
     return
   }
-  select(id)
-  if (id === 2) {
+  select(id, !s.hall)
+  if (id === 2 && !s.hall) {
     ui.aim = true
     note('点击地面投放诱饵，引开范围内的巡逻员。', 3)
     refresh()
@@ -1085,10 +1143,11 @@ function use(id, target) {
   edits.remember(captureEdit())
   if (ui.paused) {
     ui.plans[id] = target || true
-    note(operatives[id].skill + '将在同步执行时启用', 2)
+    note(equipment(id).skill + '将在同步执行时启用', 2)
   } else {
     startClock()
-    if (!cast(s, id, target)) note('此处不能投放，请选择空地。')
+    if (!cast(s, id, target)) note(s.hall ? '请等当前动作完成后再试。' : '此处不能投放，请选择空地。')
+    if (s.hall) handleEvents()
   }
   refresh()
 }
@@ -1150,6 +1209,7 @@ function command(p, key, shift = false) {
   drawKey = null
   audio.cue('move')
 
+  if (s.hall && key === 'approve' && ui.track === 3) followPress(false)
   if (frontHandoff(s) && ['frontDesk', 'terrace'].includes(key))
     note(key === 'frontDesk' ? '原件交给白狐，送往 01 车。' : '原件由青龙送往 08 车。', 2.5)
   if (key && points[key].paired) note('白狐与墨子会在 0' + points[key].desk + ' 车等候签收。', 3, 5)
@@ -1177,6 +1237,8 @@ function command(p, key, shift = false) {
     )
   if (prior === 'camera' || prior === 'fountain')
     note('已串联「' + points[prior].label + '」和「' + points[key].label + '」。', 2.8)
+  if (prior === 'proofCn' || prior === 'proofEn')
+    note('已串联 · ' + points[prior].label + ' → ' + points[key].label, 2)
   if (prior === 'wideShot') note('队员将先完成摄影师访谈，再继续执行。', 2.6)
   if (prior === 'passenger') note('队员会先完成乘客问询，再执行新指令。可以清除指令改派。', 4, 2)
   if (auto) note('已连好钢琴与前台。回放启动后将自动前往前台。', 3)
@@ -1213,8 +1275,14 @@ function pause() {
     const missed = launch(s, ui.plans)
     ui.plans = {}
     hideNote()
-    if (missed.length) note('有技能未生效，请检查巡逻员距离或诱饵位置。', 3)
-    if (isRail() || s.tide) startClock()
+    if (missed.length)
+      note(
+        s.hall
+          ? '技能暂不可用，检查冷却、展屏和电梯状态。'
+          : '有技能未生效，请检查巡逻员距离或诱饵位置。',
+        3,
+      )
+    if (isRail() || s.tide || s.hall) startClock()
   }
   audio.cue()
   refresh()
@@ -1272,8 +1340,180 @@ function home() {
   audio.scene('city')
   sceneAudio()
 }
+function forecastSummary(future) {
+  const h = future.hall
+  const last = h.history.at(-1)
+  return h.proof
+    ? '预计可取得物证'
+    : h.drop != null
+      ? '去译审席追单'
+      : last
+        ? halls[last.site].short + ' · ' + hallPhases[h.phase]
+        : '送稿人 · ' + hallPhases[h.phase]
+}
+function followPress(on) {
+  if (!on || s.hall.phase === 'gone') {
+    ui.follow = false
+    releaseCamera()
+    view.home(s.stage)
+  } else {
+    ui.track = 3
+    ui.follow = false
+    $('game').classList.add('tracking')
+    const a = subject(s.hall)
+    view.target = { x: a.x, y: a.y - 55, z: view.width < 600 ? 1.86 : 2.64 }
+  }
+  drawKey = previousMarkerKey = null
+}
+function guidedStart() {
+  closeDialog()
+  const before = captureEdit()
+  if (s.tick !== 0) return
+  direct(s, [2], points.proofCn, 'proofCn')
+  direct(s, [1], points.proofEn, 'proofEn')
+  ui.plans = { 0: true, 1: true }
+  edits.remember(before)
+  ui.lesson = 'look'
+  ui.mind = view.width >= 950 && view.height >= 640
+  if (view.width < 740) followPress(true)
+  refresh()
+  pause()
+}
+function hallMessage(e) {
+  const h = s.hall
+  if ((e.tone === 'choose' && ui.lesson === 'look') || (e.tone === 'switch' && ui.lesson === 'watch')) {
+    ui.lesson = null
+    if (!ui.paused) pause()
+    hideNote()
+    guidedChoice(s, dialog, hallControl)
+    return
+  }
+  if (e.tone === 'evidence' && ui.lesson === 'watch') {
+    ui.lesson = 'confirm'
+    ui.reviewAt = s.tick + (e.method === 'abort' ? 47 : 48)
+  }
+  if (e.tone === 'skill') {
+    audio.cue('skill')
+    return
+  }
+  if (e.tone === 'alarm') audio.cue('alarm')
+  if (e.tone === 'identify') audio.cue('stage')
+  if (
+    [
+      'switch',
+      'choose',
+      'notice',
+      'offer',
+      'carry',
+      'evidence',
+      'flinch',
+      'trace',
+      'proof',
+      'camera',
+      'panel',
+      'skip',
+      'lift',
+      'missed',
+      'mistake',
+      'alarm',
+      'abandon',
+      'again',
+      'box',
+      'post',
+      'wait',
+      'focus',
+    ].includes(e.tone)
+  ) {
+    if (e.tone === 'notice' && ui.mind && view.width > 940) return
+    note(
+      e.text,
+      ['alarm', 'trace', 'evidence', 'mistake', 'carry'].includes(e.tone) ? 4.1 : 2.65,
+      -1,
+      e.tone === 'alarm' || e.tone === 'mistake',
+    )
+  }
+}
+function hallControl(k) {
+  if (!s.hall || s.end || !$('base').hidden) return
+  const h = s.hall
+  if (k === 'mind') {
+    ui.mind = !ui.mind
+    previousMarkerKey = drawKey = null
+    audio.cue()
+    return
+  }
+  if (k === 'follow') {
+    followPress(ui.track !== 3)
+    audio.cue()
+    return
+  }
+  if (k === 'board' || k === 'evidence') {
+    hideNote()
+    if (k === 'board') pressBoard(s, ui, dialog, hallControl)
+    else identifyPanel(s, library.images, dialog, hallControl)
+    return
+  }
+  if (k === 'help') return hallHelp(s, dialog, () => hallControl('board'))
+  if (k.startsWith('cam')) {
+    const before = captureEdit()
+    if (recordCamera(s, Number(k.slice(-1)))) {
+      edits.remember(before)
+      handleEvents()
+      refresh()
+    }
+    return hallControl('board')
+  }
+  if (k.startsWith('guest')) {
+    const hit = nameGuest(s, Number(k.slice(-1)))
+    handleEvents()
+    saveResume()
+    if (hit) {
+      ui.lesson = null
+      return afterIdentity(s, dialog, hallControl)
+    }
+    closeDialog()
+    return
+  }
+  if ($('panel').open) closeDialog()
+  if (k.startsWith('use')) return skill(Number(k.slice(-1)))
+  if (k === 'post') {
+    command(points['listen' + h.goal], 'listen' + h.goal)
+    followPress(true)
+    ui.lesson = 'watch'
+    if (ui.paused) pause()
+    return
+  }
+  if (k === 'takeover') return
+  if (k === 'continue') {
+    if (ui.paused && ui.reviewAt != null) pause()
+    ui.reviewAt = null
+    return
+  }
+  if (k === 'trace') k = 'trace' + h.drop
+  if (k === 'sign') {
+    followPress(false)
+    command(points.approve, 'approve')
+    if (ui.paused) pause()
+    if (view.width < 780) closeFollow(0)
+    return
+  }
+  if (points[k]) {
+    if (k.startsWith('listen') && !ongoing(h)) return
+    if (k === 'approve' && ui.track === 3) followPress(false)
+    command(points[k], k)
+    if (k.startsWith('trace') && ui.paused && ui.reviewAt != null) pause()
+  }
+}
+
 function launchScene(explanation) {
   hideNote()
+  if (s.hall)
+    return hallIntro(s, dialog, {
+      home,
+      deploy: closeDialog,
+      guided: guidedStart,
+      help: () => hallHelp(s, dialog, launchScene),
+    })
   transmission(s, dialog, home, closeDialog, help, explanation)
 }
 function askEvidence(wrong = false) {
@@ -1360,6 +1600,7 @@ function nextStage(explanation) {
 function handleEvents(explanation) {
   const events = s.events.splice(0)
   for (const e of events) {
+    if (e.type === 'hall') hallMessage(e)
     if (e.type === 'stage') nextStage(explanation)
     if (e.type === 'puzzle') {
       saveResume()
@@ -1468,6 +1709,9 @@ function restore(snapshot, rewinds = 0, checkpointState = snapshot, rewound = fa
     follow: false,
     lastGuide: null,
     speed: 1,
+    mind: false,
+    lesson: null,
+    reviewAt: null,
     hoverGuard: null,
   })
   if (isRail() && s.stage === 10) ui.id = 1
@@ -1532,6 +1776,7 @@ function dialog(tag, title, content, actions, locked = false) {
   sceneAudio()
 }
 function brief() {
+  if (s.hall) return !s.tick ? launchScene() : hallControl('board')
   if (s.returnTo) return districtPanel(s, dialog, transfer)
   if (!isClassic()) return dossier(s, dialog, help)
   dialog(
@@ -1562,6 +1807,7 @@ function brief() {
 }
 function help() {
   const current = $('base').hidden ? s : null
+  if (current?.hall) return hallHelp(s, dialog, closeDialog)
   fieldManual(current, dialog, brief, () => {
     const example = openingDraft(s)
     if (!example) return closeDialog()
@@ -1671,9 +1917,11 @@ function finish(id) {
   audio.cue(won ? 'won' : 'alarm')
   if (!won) {
     const reason = late
-      ? s.tide
-        ? picture(6) + '<p>渡船已经离港，本次递交结束。可回溯或重试本段。</p>'
-        : picture(5) + '<p>列车已抵达终点，交接时间结束。可以回溯、重试本段或重新安排行动。</p>'
+      ? s.hall
+        ? picture(0) + '<p>' + s.hall.failure + ' 可以回溯，提前签发正本，或安排白狐追查回执。</p>'
+        : s.tide
+          ? picture(6) + '<p>渡船已经离港，本次递交结束。可回溯或重试本段。</p>'
+          : picture(5) + '<p>列车已抵达终点，交接时间结束。可以回溯、重试本段或重新安排行动。</p>'
       : picture(id) +
         '<p>' +
         operatives[id].name +
@@ -1681,7 +1929,7 @@ function finish(id) {
     const remain = history.frames[0].tick < s.tick
     dialog(
       'MISSION ' + number(s) + '　/　行动中断',
-      late ? '错过交接' : '身份暴露',
+      late ? (s.hall ? '未能及时签发' : '错过交接') : '身份暴露',
       `<div class="row">${reason}</div>
     ${remain ? '<div class="row"><button class="primary" data-do="back">' + icon('back', 16) + '回溯 5 秒</button><button data-do="long">回溯 15 秒</button></div>' : ''}
     <div class="row"><button data-do="retry">重试本段</button><button data-do="restart">重新开始</button></div><button data-do="home" class="wide">主菜单</button>`,
@@ -1700,6 +1948,11 @@ function finish(id) {
   store.write('resume', null)
   store.write('auto', null)
   const meanings = {
+    保护正本: '校对并签发两版声明',
+    交接物证: '记录动作或查到回执',
+    确认接应者: '按物证正确指认',
+    留有后手: '引导、收手、主摄或追单',
+    借位成局: '引导改道并取证指认',
     无声行动: '零警报',
     隐秘航线: '找到情报',
     独立证人: '收集速记稿',
@@ -1711,28 +1964,31 @@ function finish(id) {
     一气呵成: '零回溯与重试',
     争分夺秒: s.tide ? '2 分 35 秒内' : isClassic() ? '两分钟内' : isRail() ? '三分半内' : '五分钟内',
   }
-  dialog(
-    'MISSION COMPLETE　/　' + number(s),
-    missionName(s) + ' · 行动完成',
-    `${isClassic() ? '' : photo(s.tide ? 7 : isRail() ? 3 : 1)}<div class="debrief"><section><div class="row"><b class="big">${r.rank}</b><span class="tag">${r.total} / 1000</span><span>个人最高　${best}</span></div>
-    <p>${story}</p>
+  const showReport = () =>
+    dialog(
+      'MISSION COMPLETE　/　' + number(s),
+      missionName(s) + ' · 行动完成',
+      `${isClassic() ? '' : photo(s.hall ? 9 : s.tide ? 7 : isRail() ? 3 : 1)}<div class="debrief"><section><div class="row"><b class="big">${r.rank}</b><span class="tag">${r.total} / 1000</span><span>个人最高　${best}</span></div>
+    <p>${story}</p>${s.hall?.proof ? '<button class="archiveReplay" data-do="replay">' + icon('play', 14) + ' 回看物证</button>' : ''}${s.hall ? decisions(s.hall.history) : ''}
     ${isClassic() ? '' : '<div class="routeAward">' + records[key].logs[0].route + '<span>' + routeResult(old, records[key]) + '　' + progress(s.mode, records[key]) + '</span></div>'}
-    <div class="row"><span>用时 ${clock(time())}</span><span>警报 ${s.alarms}</span><span>核验失误 ${s.errors}</span><span>回溯 / 重试 ${ui.rewinds}</span></div>
+    <div class="row"><span>用时 ${clock(time())}</span><span>${s.hall ? '选点 ' + s.hall.history.length + ' 次' : '警报 ' + s.alarms}</span><span>核验失误 ${s.errors}</span><span>回溯 / 重试 ${ui.rewinds}</span></div>
     </section><div class="group">${r.achievements.map(([n, ok]) => '<div class="row" style="color:' + (ok ? 'var(--a)' : '#95a7b2') + '">' + icon(ok ? 'check' : 'diamond', 17) + n + '<span>' + meanings[n] + '</span></div>').join('')}</div>
     </div><div class="finishActions"><div class="row group"><button data-do="again">再玩一次</button><button data-do="switch">${s.hard ? '标准模式' : '挑战专家'}</button></div>
-    <div class="row"><button data-do="home">主菜单</button>${s.tide ? '<button data-do="dial" class="primary">潮汐棋局　→</button>' : '<button data-do="next" class="primary">下一关 · ' + (isRail() ? '潮汐回廊' : '午夜特快') + '　→</button>'}</div></div>`,
-    {
-      again: () => restart(),
-      switch: () => restart(!s.hard),
-      home,
-      next: () => restart(s.hard, isRail() ? 'tide' : 'rail'),
-      dial: () => {
-        closeDialog()
-        drills.show()
+    <div class="row"><button data-do="home">主菜单</button>${s.hall ? '<button data-do="dial" class="primary">潮汐棋局　→</button>' : s.tide ? '<button data-do="dial">潮汐棋局</button><button data-do="next" class="primary">下一关 · 请君入镜　→</button>' : '<button data-do="next" class="primary">下一关 · ' + (isRail() ? '潮汐回廊' : '午夜特快') + '　→</button>'}</div></div>`,
+      {
+        replay: () => identifyPanel(s, library.images, dialog, null, null, showReport),
+        again: () => restart(),
+        switch: () => restart(!s.hard),
+        home,
+        next: () => restart(s.hard, s.tide ? 'summit' : isRail() ? 'tide' : 'rail'),
+        dial: () => {
+          closeDialog()
+          drills.show()
+        },
       },
-    },
-    true,
-  )
+      true,
+    )
+  showReport()
 }
 function tap(x, y, append) {
   if (forecast) {
@@ -1740,7 +1996,7 @@ function tap(x, y, append) {
     return
   }
   const p = view.toWorld(x, y)
-  if (s.tide && (p.x < 0 || p.x > W || p.y < 0 || p.y > H)) {
+  if ((s.tide || s.hall) && (p.x < 0 || p.x > W || p.y < 0 || p.y > H)) {
     if (!ui.aim) showMap()
     return
   }
@@ -1748,8 +2004,10 @@ function tap(x, y, append) {
     command(p)
     return
   }
+  if (s.hall && s.hall.phase !== 'gone' && distance({ ...p, y: p.y + 41 }, subject(s.hall)) < 30)
+    return hallControl('follow')
   for (let k of objectives(s))
-    if (distance(p, points[k]) < 26 * view.u) {
+    if ((!points[k].remote || ui.mind) && distance(p, points[k]) < 26 * view.u) {
       command(points[k], k, append)
       return
     }
@@ -1890,7 +2148,13 @@ function controls() {
   $('intel').onclick = () => {
     ui.intel = !ui.intel
     refresh()
-    if (ui.intel) note('情报视图 · 虚线为巡逻路线，蓝色区域不可通行。', 3)
+    if (ui.intel)
+      note(
+        s.hall
+          ? '蓝色区域不可通行，琥珀色扇面是送稿人的视野。'
+          : '情报视图 · 虚线为巡逻路线，蓝色区域不可通行。',
+        3,
+      )
   }
   $('sound').onclick = () => {
     prefs.sound = !prefs.sound
@@ -1907,7 +2171,9 @@ function controls() {
   $('announcement').onclick = hideNote
   $('panel').oncancel = (e) => {
     e.preventDefault()
-    if (!s.end && !s.puzzle) closeDialog()
+    const back = $('panel').querySelector('[data-do=returnTo]')
+    if (back) back.click()
+    else if (!s.end && !s.puzzle) closeDialog()
   }
   $('panel').onclick = (e) => {
     const dlg = $('panel'),
@@ -1981,6 +2247,9 @@ function controls() {
       return
     }
     const keys = {
+      KeyJ: () => {
+        if (s.hall) hallControl('follow')
+      },
       KeyC: () => closeFollow(),
       KeyV: nextPace,
       KeyB: compare,
@@ -2074,6 +2343,11 @@ function frame(now) {
       audio.action(s, view, ui.id)
       acc -= DT
       if (s.events.length) handleEvents()
+      if (ui.lesson === 'confirm' && s.tick >= ui.reviewAt && !frozen()) {
+        ui.lesson = null
+        pause()
+        hallControl('evidence')
+      }
       if (s.tick % 8 === 0 && !s.end && !s.puzzle) history.save(s)
       if (ui.stopTick && s.tick >= ui.stopTick && !frozen()) {
         acc = 0
@@ -2093,10 +2367,16 @@ function frame(now) {
   // unless interaction, resizing, camera easing or the forecast changes it.
   const shown = forecast ? peek(dt) : s
   if (ui.track != null) {
-    const a = shown.team[ui.track]
-    const y = a.y - (isRail() ? 72 : 36)
-    if (a.gone) releaseCamera()
-    else if (view.target || a.moving || (forecast && drawKey == null))
+    const following = ui.track === 3 && shown.hall
+    const a = following ? subject(shown.hall) : shown.team[ui.track]
+    const y = a.y - (following ? 55 : isRail() ? 72 : 36)
+    if (a.gone || (following && shown.hall.phase === 'gone')) {
+      releaseCamera()
+      if (following) view.home(s.stage)
+    } else if (following) {
+      const close = ['hold', 'check', 'offer', 'release', 'recoil', 'map'].includes(shown.hall.phase)
+      view.target = { x: a.x + (close ? 25 : 0), y, z: view.target?.z ?? view.z }
+    } else if (view.target || a.moving || (forecast && drawKey == null))
       view.target = { x: a.x, y, z: view.target?.z ?? view.z }
   }
   const key = [
@@ -2115,6 +2395,7 @@ function frame(now) {
       updateHud()
       lastHud = now
     }
+    if (shown.hall) updatePress(shown, ui)
     view.paint(shown, { ...ui, cones: prefs.cones, rain: prefs.rain }, dt)
     markers()
   }
@@ -2140,6 +2421,10 @@ async function start() {
   base = setupBase({
     store,
     playDial: () => drills.show(),
+    playEvidence: (clip) =>
+      library.prepare('summit', () =>
+        identifyPanel(clip, library.images, dialog, null, null, closeDialog),
+      ),
     start: (mode, hard) => restart(hard, mode),
     resume: () => load(store.read('resume') ? 'resume' : store.read('auto') ? 'auto' : 'manual'),
     prefs,
@@ -2149,6 +2434,12 @@ async function start() {
   })
   base.show()
   $('boot').hidden = true
+  if (location.hash === '#summit') {
+    const last = store.read('resume') || store.read('auto')
+    if (!last) restart(false, 'summit')
+    else if (last.s?.hall) load(store.read('resume') ? 'resume' : 'auto')
+    else $('home-choose').click()
+  }
   previous = performance.now()
   requestAnimationFrame(frame)
 }

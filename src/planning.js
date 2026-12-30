@@ -1,3 +1,4 @@
+import { halls, hallSkills, hallPhases } from './atrium.js'
 import { missingSignal, signals, signalChoices } from './signals.js'
 import { delivery } from './coast.js'
 import { paces } from './stride.js'
@@ -18,6 +19,9 @@ export function takePlan(s, abilities) {
       ...(pace ? { pace } : {}),
     })),
     ...(s.tide ? { tide: s.tide } : {}),
+    ...(s.hall
+      ? { camera: { cam: s.hall.cam, camReady: s.hall.camReady ?? 0, lens: s.hall.lens ?? 0 } }
+      : {}),
     abilities,
   })
 }
@@ -26,7 +30,8 @@ export function validPlan(s, p) {
 }
 export function restorePlan(s, p) {
   if (!validPlan(s, p)) throw new Error('The scene has changed')
-  const { team, abilities, tide } = structuredClone(p)
+  const { team, abilities, tide, camera } = structuredClone(p)
+  if (s.hall && camera) Object.assign(s.hall, camera)
   if (tide) s.tide = tide
   for (const a of s.team) {
     a.orders = team[a.id].orders
@@ -39,10 +44,10 @@ export function restorePlan(s, p) {
   return abilities
 }
 export const seconds = (t) => (t == null ? '—' : t.toFixed(1) + 's')
-function rowFor(a, abilities) {
+function rowFor(a, abilities, hall) {
   const i = a.id
   const skills = advanced[i].filter((_, slot) => abilities[i + '.' + slot]).map(([name]) => name)
-  if (abilities[i]) skills.unshift(operatives[i].skill)
+  if (abilities[i]) skills.unshift((hall ? hallSkills[i] : operatives[i]).skill)
   const jobs = a.orders.map(
     (o) => (o.pace ? paces[o.pace].label + '·' : '') + (o.key ? points[o.key].label : '移动'),
   )
@@ -53,6 +58,7 @@ function rowFor(a, abilities) {
     o.path.filter((p) => p.from != null).map((p) => quayNames[p.from] + '至' + quayNames[p.to]),
   )
   return {
+    id: i,
     name: operatives[i].name,
     color: operatives[i].color,
     risk: [a.risk],
@@ -83,7 +89,7 @@ export function timeline(s, plan, horizon = 60) {
   const sim = structuredClone({ ...s, events: [] })
   const abilities = restorePlan(sim, plan)
   sim.began ??= sim.tick
-  const rows = sim.team.map((a) => rowFor(a, abilities))
+  const rows = sim.team.map((a) => rowFor(a, abilities, s.hall))
   const tasks = sim.team.map((a) => a.orders.at(-1))
   const missed = launch(sim, abilities)
   let until = 0,
@@ -158,8 +164,9 @@ export function timeline(s, plan, horizon = 60) {
       if (!warning && ((a.risk > 0.38 && a.seen && a.risk > row.peak) || a.heardAt === sim.tick)) {
         warning = { x: a.x, y: a.y, at: until, id: a.id, sound: a.heardAt === sim.tick }
       }
-      row.peak = Math.max(row.peak, a.risk)
-      if (tick % 6 === 0 || sim.end) row.risk.push(a.risk)
+      const risk = sim.hall ? sim.hall.mind.light[i] : a.risk
+      row.peak = Math.max(row.peak, risk)
+      if (tick % 6 === 0 || sim.end) row.risk.push(risk)
     }
     if (sim.end || sim.stage !== s.stage || sim.puzzle) {
       end = sim.end || 'stage'
@@ -190,6 +197,13 @@ export function timeline(s, plan, horizon = 60) {
     actual,
     reason,
     spread,
+    ...(sim.hall
+      ? {
+          decision: sim.hall.history.at(-1),
+          pressPhase: hallPhases[sim.hall.phase],
+          cam: plan.camera?.cam,
+        }
+      : {}),
     simultaneous: s.stage === 12 && sim.parallel,
     warning,
     rush: plan.tide?.rush,
@@ -203,6 +217,8 @@ export function grade(t) {
   if (t.simultaneous) return '同秒双签'
   if (t.end === 'stage' || t.end === 'won') return '达成目标'
   if (t.reason) return t.reason
+  if (t.pressPhase)
+    return t.decision ? halls[t.decision.site].short + ' · ' + t.pressPhase : t.pressPhase
   return '未新增警报'
 }
 export const danger = (t) => t.alarmAt != null || ['lost', 'late'].includes(t.end) || !!t.reason
@@ -277,6 +293,22 @@ export function synchronize(s, p) {
   }
   evaluate(p)
   evaluate(next)
+  if (s.hall) {
+    // Time the two proofs against their actual completions. Waiting on a
+    // courier cue is NOT a fixed duration, so re-evaluate the whole room.
+    const measured = bestTime.rows.filter((r) => r.finish != null && ids.includes(r.id))
+    if (measured.length >= 2) {
+      const proposal = structuredClone(best),
+        last = Math.max(...measured.map((r) => r.finish))
+      for (const r of measured)
+        proposal.team[r.id].delay = Math.min(
+          45,
+          Math.max(0, Math.round((r.delay + last - r.finish) * 2) / 2),
+        )
+      evaluate(proposal)
+    }
+    return best
+  }
   for (let j = 0; j < 4; j++) {
     const times = measure(s, next)
     if (ids.some((i) => times[i] == null)) break
@@ -356,15 +388,15 @@ export function metric(row) {
 const peak = (row) =>
   `<small class="riskValue" style="color:${row.peak >= 1 ? 'var(--danger)' : row.peak > 0.4 ? 'var(--b)' : '#b7cad4'}">${Math.round(row.peak * 100)}%</small>`
 export function trackSummary(t) {
-  return `${seconds(t.until)}　·　${t.actual.length} 项互动${t.spread != null ? '　·　相差 ' + seconds(t.spread) : ''}${t.booked ? '　·　转桥延时' : t.rush ? '　·　提前转桥' : ''}`
+  return `${t.cam != null ? '主摄 ' + halls[t.cam].short + ' · ' : ''}${seconds(t.until)}　·　${t.actual.length} 项互动${t.spread != null ? '　·　相差 ' + seconds(t.spread) : ''}${t.booked ? '　·　转桥延时' : t.rush ? '　·　提前转桥' : ''}`
 }
 function panel(t, id, title, limit) {
   const chart = (row) =>
     `<div class="trajectory"><div><b style="color:${row.color}">${row.name}</b>${row.desc}${row.via ? ' · ' + row.via : ''}</div>${lane(row, limit)}${peak(row)}<span class="counts">${metric(row)}</span></div>`
-  return `<section><div class="row"><b>${id}　${title}</b><span class="${danger(t) ? 'error' : 'tag'}">${grade(t)}</span></div><div class="syncSummary">${trackSummary(t)}</div>${t.rows.map(chart).join('')}${t.missed.length ? '<p class="error">有技能因距离或位置无法使用。</p>' : ''}<button class="wide ${id === 'B' ? 'primary' : ''}" data-do="pick${id}">采用方案 ${id}</button></section>`
+  return `<section><div class="row"><b>${id}　${title}</b><span class="${danger(t) ? 'error' : 'tag'}">${grade(t)}</span></div><div class="syncSummary">${trackSummary(t)}</div>${t.decision ? '<div class="planWhy">' + t.decision.reason + ' → ' + halls[t.decision.site].name + '</div>' : ''}${t.rows.map(chart).join('')}${t.missed.length ? '<p class="error">有技能因距离或位置无法使用。</p>' : ''}<button class="wide ${id === 'B' ? 'primary' : ''}" data-do="pick${id}">采用方案 ${id}</button></section>`
 }
-export function legend(limit) {
-  return `<div class="syncLegend"><span>0 – ${limit}s</span><span>步行</span><span>等待</span><span>互动</span><span>乘桥</span><span>延迟</span></div>`
+export function legend(limit, hall = false) {
+  return `<div class="syncLegend"><span>0 – ${limit}s</span><span>步行</span><span>等待</span><span>互动</span><span ${hall ? 'hidden' : ''}>乘桥</span><span>延迟</span></div>`
 }
 export function choosePlan(s, stored, current, dialog, choose, clear) {
   const ref = timeline(s, stored),
@@ -373,7 +405,7 @@ export function choosePlan(s, stored, current, dialog, choose, clear) {
   dialog(
     'TACTICAL PREVIEW　/　暂停推演',
     '方案对照',
-    `${legend(limit)}<div class="twoPlans">${panel(ref, 'A', '已保留', limit)}${panel(alt, 'B', '当前部署', limit)}</div><p class="muted">最多推演 60 秒，折线与百分比代表关注度和峰值，虚线为警报阈值。白线标记完成的指令，转场时推演停止。</p><div class="row"><button data-do="clear">清除对照</button><button data-do="close">继续调整</button></div>`,
+    `${legend(limit, s.hall)}<div class="twoPlans">${panel(ref, 'A', '已保留', limit)}${panel(alt, 'B', '当前部署', limit)}</div><p class="muted">${s.hall ? '折线表示送稿人对每个队员的识别进度。达到 100% 时他记下位置。对照两套部署，看看他会如何选路。' : '最多推演 60 秒，折线与百分比代表关注度和峰值，虚线为警报阈值。白线标记完成的指令，转场时推演停止。'}</p><div class="row"><button data-do="clear">清除对照</button><button data-do="close">继续调整</button></div>`,
     { pickA: () => choose(stored), pickB: () => choose(current), clear },
   )
 }
@@ -457,7 +489,7 @@ export function synchronizer(s, abilities, dialog, apply, example) {
     root.querySelector('#syncGrade').className = danger(t) ? 'error' : 'tag'
     root.querySelector('#syncGrade').textContent = grade(t)
     root.querySelector('.syncSummary').textContent = trackSummary(t)
-    root.querySelector('#timeLegend').innerHTML = legend(limit)
+    root.querySelector('#timeLegend').innerHTML = legend(limit, s.hall)
     for (const [i, r] of t.rows.entries()) {
       const el = draw(i)
       const field = el.querySelector('input')
@@ -487,6 +519,10 @@ export function synchronizer(s, abilities, dialog, apply, example) {
     root.querySelector('#advice').textContent =
       warning ||
       hint ||
+      (s.hall
+        ? (t.decision ? t.decision.reason + ' → ' + halls[t.decision.site].name + '。' : '') +
+          '曲线表示识别进度，满值时他记下位置。先延迟再等信号，技能立即生效。'
+        : '') ||
       (draft.team.some((a) => a.orders[0]?.signal)
         ? '延迟结束后等待信号。技能会在执行时立即生效。'
         : t.missed.length

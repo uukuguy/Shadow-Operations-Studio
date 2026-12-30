@@ -8,6 +8,8 @@ import {
   frontHandoff,
   roofEntry,
 } from './connections.js'
+import { copyReady, hallStep } from './atrium.js'
+import { hallStory } from './summit.js'
 import { coastHeading } from './coast.js'
 import { supplements } from './district.js'
 import { operatives, stationKeys, points, objectives, routeNames, steps } from './level.js'
@@ -74,9 +76,32 @@ export const puzzles = {
   },
 }
 export const missionName = (s) =>
-  s.mode === 'tide' ? '潮汐回廊' : s.mode === 'rail' ? '午夜特快' : '霓虹之下'
-export const number = (s) => (s.mode === 'tide' ? '03' : s.mode === 'rail' ? '02' : '01')
+  s.mode === 'summit'
+    ? '请君入镜'
+    : s.mode === 'tide'
+      ? '潮汐回廊'
+      : s.mode === 'rail'
+        ? '午夜特快'
+        : '霓虹之下'
+export const number = (s) =>
+  s.mode === 'summit' ? '04' : s.mode === 'tide' ? '03' : s.mode === 'rail' ? '02' : '01'
 export function heading(s) {
+  if (s.hall) {
+    const h = s.hall
+    const n = Number(!!s.found.proofCn) + Number(!!s.found.proofEn)
+    return [
+      copyReady(s) ? '青龙 · 签发正本即结案' : '核对两版声明 ' + n + '/2',
+      h.alarm
+        ? '替换页即将上台 · 尽快签发'
+        : h.identified
+          ? '接应者已确认'
+          : h.proof
+            ? '已取证 · 请指认接应者'
+            : h.drop != null
+              ? '追查译审席回执'
+              : '可选 · 观察红夹的去向',
+    ]
+  }
   if (s.mode === 'tide') return coastHeading(s)
   if (frontHandoff(s))
     return ['01 白狐 / 08 青龙 · 任选一处', s.clue ? '额外证词已收集' : '可选 · 05 车乘客证词']
@@ -163,6 +188,7 @@ export function heading(s) {
   }
 }
 export function briefing(s) {
+  if (s.hall) return hallStep.intro
   if (frontHandoff(s))
     return '两枚签章在餐车收齐，白狐就在青龙身旁。她可以凭座位卡把原件交给 01 车的代表，也可以让青龙照原计划去 08 车露台交接。'
   if (s.stage === 6 && roofEntry(s))
@@ -203,6 +229,7 @@ export function allowedCar(s, id, x) {
   return true
 }
 export function endText(s) {
+  if (s.hall) return hallStory(s)
   if (s.mode === 'tide') {
     if (s.found.copyHub)
       return (

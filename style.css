@@ -5092,3 +5092,1227 @@ dialog:has(#handbook) {
 #sceneLoad .row {
   margin-bottom: 0;
 }
+
+/* Chapter four · a sunlit press gallery */
+.newFile {
+  color: #ffe0a0 !important;
+}
+.tile.summit .art,
+.hallSplash {
+  background-image: linear-gradient(0deg, #091620, transparent 50%), url(assets/atrium.webp);
+  background-position: center 34%;
+  background-size: cover;
+}
+.frame-8 i,
+.pressFace {
+  background: url(assets/visitors.webp) 0% 0%/200% 200% no-repeat;
+}
+.frame-8 i {
+  background-size: 200% auto;
+  background-position: left 9%;
+  transform: translateY(-42%);
+}
+.frame-9 i {
+  background: url(assets/atrium.webp) center 9% / cover no-repeat;
+  transform: translateY(-19%);
+}
+.pressFace {
+  display: block;
+  aspect-ratio: 1;
+  flex: none;
+  border-radius: 4px;
+}
+.pressFace.v1 {
+  background-position: right top;
+}
+.pressFace.v2 {
+  background-position: left bottom;
+}
+.pressFace.v3 {
+  background-position: right bottom;
+}
+@media (min-width: 761px) {
+  .catalog:has(.missionTiles) {
+    width: min(1312px, 92vw);
+  }
+  .missionTiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1.25vw;
+  }
+  .tile .art {
+    height: min(16vw, 26vh, 209px);
+  }
+  .tile .copy {
+    padding-inline: clamp(13px, 1.35vw, 21px);
+  }
+  .tile .copy h3 {
+    font-size: clamp(22px, 2.04vw, 31px);
+  }
+  .tile .copy p {
+    font-size: clamp(12px, 1.11vw, 15px);
+  }
+  .reel {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+@media (min-width: 761px) and (max-width: 1010px) and (min-height: 690px) {
+  .missionTiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tile .art {
+    height: min(14vw, 15vh);
+  }
+  .tile .copy {
+    padding-block: 4px 10px;
+  }
+  .tile .copy p {
+    margin: 0 0 8px;
+  }
+}
+#game.summit #shade {
+  background:
+    linear-gradient(180deg, #061827b0, transparent 21%, transparent 74%, #061827b5),
+    radial-gradient(ellipse at 53% 45%, transparent 49%, #0615296b);
+}
+#game.summit #objectives button,
+#game.summit #hints span,
+#game.summit #status,
+#game.summit #area,
+#game.summit #options button {
+  background: #081926db;
+  text-shadow: none;
+  border-radius: 4px;
+}
+#game.summit #options button:hover {
+  color: var(--a);
+}
+#game.summit #objectives button {
+  padding: 6px 10px;
+  min-height: 29px;
+}
+#game.summit .marker b {
+  background: #141c28f5;
+  color: #ffda85;
+  border: 1px solid #ffc6569e;
+}
+#game.summit .marker.side b {
+  background: #07192de8;
+  color: #b9e0ff;
+  border-color: #76c8ffa6;
+}
+#game.summit .marker i {
+  box-shadow: 0 3px 9px #03101d8a;
+}
+#game.summit #mark-approve b {
+  background: #fbd489;
+  color: #181815;
+  border-color: #573317;
+}
+#game.summit #mark-proofEn:not(.compact) b {
+  transform: translateX(-18px);
+}
+#game.summit #mark-pressCam:not(.compact) b {
+  transform: translateX(13px);
+}
+#game.summit #hints span {
+  padding: 5px 8px;
+}
+#game.summit #announcement {
+  bottom: calc(var(--edge) + 112px);
+  padding: 8px 13px;
+  font-size: 13px;
+  line-height: 1.4;
+  max-width: 36vw;
+}
+#game.summit #status,
+#game.summit #area {
+  padding: 4px 6px;
+}
+#hallScope,
+#hallDock {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 13px;
+}
+#hallScope {
+  right: var(--edge);
+  top: calc(var(--edge) + 55px);
+  flex-direction: column;
+  align-items: flex-end;
+}
+#hallDock {
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(var(--edge) + 56px);
+  background: #061723eb;
+  padding: 5px;
+  border: 1px solid #bad7f03b;
+  border-radius: 7px;
+  box-shadow: 0 4px 14px #09121c4a;
+}
+#hallDock > span {
+  font-size: 12px;
+  color: #bcd2da;
+  margin: 0 6px;
+  white-space: nowrap;
+}
+#hallDock button,
+.scopeHead button {
+  font-weight: 600;
+  padding: 7px 13px;
+  border-radius: 4px;
+  border: 1px solid #64849577;
+  min-height: 34px;
+  line-height: 1.1;
+  letter-spacing: 0.05em;
+  gap: 6px;
+  background: #082332f0;
+}
+#hallDock button.spot {
+  color: #ffda8f;
+  border-color: #ffc46a;
+}
+#hallDock button.heading {
+  background: #12555b;
+  color: #d7fff6;
+}
+#hallDock #identify {
+  background: #324254;
+  color: #f4faff;
+  min-width: 67px;
+}
+#hallDock button:hover,
+.scopeHead button:hover,
+.scopeHead button.active {
+  background: #0e4148;
+  border-color: var(--a);
+  color: var(--a);
+}
+#hallDock #identify.ready,
+#hallDock #traceDesk {
+  background: #ffd687;
+  color: #20242d;
+  border-color: #ffdb99;
+}
+#game.forecast #hallDock {
+  visibility: hidden;
+}
+.scopeHead {
+  display: flex;
+  gap: 6px;
+}
+.scopeHead kbd {
+  font: 12px var(--mono);
+  opacity: 0.72;
+}
+#mindRead {
+  width: 222px;
+  display: grid;
+  gap: 9px;
+  background: #081826f2;
+  padding: 13px;
+  border: 1px solid #9ab8c263;
+  border-left: 2px solid #efc776;
+  white-space: normal;
+  box-shadow: 0 8px 24px #160e1752;
+  border-radius: 5px;
+  text-align: left;
+  justify-content: stretch;
+}
+#mindRead:hover {
+  border-color: #e7ba70;
+}
+#mindRead > span {
+  font-size: 11px;
+  color: var(--a);
+  text-align: right;
+}
+#mindRead p {
+  margin: 0;
+  line-height: 1.6;
+  color: #ffe4b3;
+  font-size: 12px;
+}
+#mindRead .profileStrip {
+  gap: 9px;
+  margin: 0;
+}
+#mindRead .profileStrip i {
+  width: 44px;
+}
+#mindRead .profileStrip b {
+  font-size: 14px;
+  color: #edf7ff;
+}
+#mindRead small,
+.hallReasons small {
+  display: block;
+  color: #aec5d3;
+  font-size: 11px;
+  margin: 2px 0;
+}
+.hallValues {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+.hallValues div {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  color: #c4d3dd;
+  font-size: 11px;
+  background: #6787a82b;
+  padding: 5px 1px;
+  border-radius: 3px;
+}
+.hallValues .picked {
+  background: #b5894c38;
+  color: #ffe3a0;
+}
+.hallValues b {
+  font: 700 15px/1.12 var(--mono);
+}
+.traces > div {
+  display: flex;
+  align-items: center;
+  line-height: 1.7;
+  gap: 7px;
+  font-size: 11px;
+}
+.traces > div > i {
+  flex: 1;
+  min-width: 24px;
+  height: 3px;
+  background: #cddfe42b;
+  border-radius: 2px;
+}
+.traces > div u {
+  display: block;
+  height: 100%;
+  background: #ffd082;
+}
+.traces span {
+  font-variant-numeric: tabular-nums;
+  color: #d1e2eb;
+}
+#panel:has(.hallSplash, #pressBoard, #contactReview, .pressHelp) {
+  width: min(740px, 94vw);
+}
+.hallSplash {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  overflow: hidden;
+  min-height: 175px;
+  border: 1px solid #c6e7ed26;
+  border-radius: 6px;
+  isolation: isolate;
+}
+.hallSplash::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(90deg, #031525f5, #081720b8 53%, transparent 96%);
+}
+.hallSplash > div {
+  padding: 20px 23px;
+}
+.hallSplash small {
+  font: 600 12px var(--mono);
+  color: #d2e8ef;
+  letter-spacing: 0.1em;
+}
+.hallSplash b {
+  display: block;
+  letter-spacing: 0.055em;
+  color: #ffda94;
+  font-size: clamp(20px, 2vw, 30px);
+  margin-top: 8px;
+}
+#panel .hallSplash p {
+  line-height: 1.65;
+  font-size: 14px;
+  color: #edf5fc;
+  margin: 6px 0 0;
+}
+.hallSplash .pressFace {
+  align-self: stretch;
+  aspect-ratio: auto;
+  width: 33%;
+  background-size: 200% auto;
+  background-position: left 13%;
+  mask-image: linear-gradient(90deg, transparent 1%, black 32%);
+}
+.hallSplash.mini {
+  min-height: 120px;
+}
+.hallSplash.mini .pressFace {
+  width: 41%;
+  background-size: auto 200%;
+}
+.fileStrip,
+.profileStrip {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 14px 0;
+}
+.fileStrip {
+  padding: 10px 13px;
+  background: #3b7e8826;
+  border-left: 2px solid var(--a);
+  font-size: 13px;
+  color: #c5dbe0;
+}
+.fileStrip b {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  color: var(--a);
+  white-space: nowrap;
+}
+.profileStrip i {
+  width: 66px;
+}
+.profileStrip.big i {
+  width: 104px;
+}
+.profileStrip b {
+  color: #ffda94;
+}
+#panel .profileStrip p {
+  font-size: 14px;
+  margin: 4px 0 0;
+  line-height: 1.6;
+}
+.pressGoals > div {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.pressGoals > div > svg {
+  flex: none;
+  margin-top: 4px;
+  color: var(--b);
+}
+.pressGoals > div + div > svg {
+  color: #a0d7ff;
+}
+#panel .pressGoals p {
+  font-size: 14px;
+  line-height: 1.76;
+  margin: 0 0 10px;
+}
+.pressGoals b {
+  color: white;
+}
+.pressActions,
+.deskJump {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 18px;
+}
+.pressAside {
+  display: block;
+  margin-top: 12px;
+  line-height: 1.6;
+  font-size: 12px;
+  text-align: right;
+  color: #a8bdc6;
+}
+.pressHelp {
+  font-size: 14px;
+  line-height: 1.9;
+  color: #c7dbe3;
+}
+#panel .pressHelp p {
+  font-size: 14px;
+  line-height: 1.9;
+}
+.pressHelp h3 {
+  font-size: 16px;
+  color: var(--a);
+  margin-bottom: 0;
+}
+.pressHelp ol {
+  padding-left: 22px;
+  margin-top: 5px;
+}
+.pressHelp li {
+  margin-bottom: 6px;
+}
+.hallHow {
+  display: grid;
+  gap: 8px;
+}
+.hallReasons {
+  display: grid;
+  grid-template-columns: 1.05fr 1fr;
+  gap: 18px;
+}
+.hallReasons .traces > div {
+  font-size: 13px;
+}
+.hallReasons small {
+  margin-top: 7px;
+  line-height: 1.5;
+}
+.lensOpts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+#panel .lensOpts button {
+  font-size: 13px;
+  padding: 8px 5px;
+  white-space: normal;
+}
+#panel .lensOpts button.live {
+  background: #31544f;
+  color: #b4fff6;
+  border-color: var(--a);
+}
+.lensOpts.uses {
+  margin-top: 8px;
+}
+.lensOpts.uses button {
+  flex-direction: column;
+  gap: 4px;
+}
+.lensOpts.uses small {
+  color: #bdd2d9;
+}
+.pressJournal {
+  max-height: 138px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  font-size: 13px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  line-height: 1.8;
+  color: #c1d3db;
+}
+.pressJournal time {
+  min-width: 56px;
+  display: inline-block;
+  color: #8aaab7;
+  font-family: var(--mono);
+}
+.pressJournal .switch,
+.pressJournal .choose,
+.pressJournal .notice {
+  color: #ffda94;
+}
+.pressJournal .evidence,
+.pressJournal .trace {
+  color: #a6f9e9;
+}
+#panel .deskJump {
+  justify-content: flex-start;
+  gap: 6px;
+}
+#panel .deskJump button {
+  font-size: 12px;
+  padding: 6px 9px;
+}
+#contactReview {
+  display: grid;
+  grid-template-columns: 1.18fr 1fr;
+  gap: 17px;
+  align-items: center;
+}
+.proofPart {
+  min-width: 0;
+}
+#panel .proofPart p {
+  color: #ffe1a5;
+  font-size: 14px;
+  line-height: 1.6;
+  margin: 11px 0 0;
+}
+.guestList {
+  display: grid;
+  gap: 7px;
+}
+#panel .guestList button {
+  display: grid;
+  grid-template-columns: 82px 1fr;
+  grid-template-rows: auto auto;
+  align-items: center;
+  justify-items: start;
+  gap: 3px 14px;
+  padding: 4px;
+  text-align: left;
+  opacity: 1;
+}
+#panel .guestList button:disabled {
+  background: #0c1d27;
+}
+#panel .guestList .confirmed {
+  border-color: var(--a);
+  color: var(--a);
+}
+.guestList i {
+  grid-row: span 2;
+  width: 82px;
+}
+.guestList b {
+  align-self: end;
+}
+.guestList small {
+  color: #b6c9d6;
+  align-self: start;
+}
+.roll {
+  background: #091016;
+  border: 1px solid #a4cad94a;
+  overflow: hidden;
+  border-radius: 6px;
+}
+.roll canvas {
+  width: 100%;
+  display: block;
+}
+.roll > div {
+  display: flex;
+  align-items: center;
+  font-size: 12px;
+  color: #c9d7de;
+  gap: 7px;
+  padding: 4px 8px;
+}
+#panel .roll button {
+  padding: 4px 7px;
+  font-size: 11px;
+  min-height: 27px;
+  white-space: nowrap;
+}
+#panel .roll #filmPrev,
+#panel .roll #filmNext {
+  font-size: 18px;
+  line-height: 1;
+  padding: 2px 6px;
+}
+#panel .roll #filmSpeed {
+  min-width: 36px;
+  padding-inline: 4px;
+}
+#panel:has(#reviewOnly) {
+  width: min(94vw, 695px);
+}
+#reviewOnly .roll canvas {
+  max-height: 52dvh;
+  object-fit: contain;
+}
+#panel .archiveReplay,
+#base .archiveReplay {
+  font-size: 13px;
+  padding: 6px 12px;
+  background: #0a3035;
+  border-radius: 4px;
+  border: 1px solid #37636e;
+  color: var(--a);
+  gap: 6px;
+}
+#panel .archiveReplay:hover,
+#base .archiveReplay:hover {
+  border-color: var(--a);
+}
+#panel .proofTabs {
+  grid-template-columns: repeat(auto-fit, minmax(min(27%, 113px), 1fr));
+}
+@media (max-width: 670px), (max-height: 530px) {
+  .roll > div {
+    gap: 3px;
+    padding-inline: 4px;
+  }
+  #panel .proofTabs button {
+    min-width: 0;
+    white-space: normal;
+  }
+  #panel .proofTabs {
+    gap: 4px;
+  }
+}
+.roll input {
+  flex: 1;
+  min-width: 28px;
+  width: 50%;
+  accent-color: var(--a);
+}
+.roll time {
+  font-family: var(--mono);
+}
+.receiptCopy {
+  color: #342c24;
+  background: #e5e0d3;
+  position: relative;
+  padding: 23px;
+  font-size: 13px;
+  border-block: 6px double #824539;
+  transform: rotate(-1deg);
+}
+#panel .receiptCopy p {
+  color: #37404a;
+  font-size: 13px;
+}
+.receiptCopy span {
+  position: absolute;
+  bottom: 19px;
+  right: 14px;
+  border: 2px solid #a0322d;
+  padding: 5px 7px;
+  color: #ae2f24;
+  font-weight: bold;
+  transform: rotate(-12deg);
+}
+
+.frame-9 i {
+  top: 0;
+  transform: none;
+}
+#panel:has(.frame-9) .frame:not(.fullPhoto) {
+  height: clamp(95px, 15vh, 136px);
+}
+@media (min-width: 990px) {
+  #panel:has(.frame-9) {
+    width: min(830px, 94vw);
+  }
+}
+@media (max-width: 1150px), (max-height: 650px) {
+  #hallDock {
+    bottom: calc(var(--edge) + 47px);
+    gap: 4px;
+    padding: 4px;
+  }
+  #hallScope {
+    top: calc(var(--edge) + 46px);
+  }
+  #hallDock button,
+  .scopeHead button {
+    font-size: 12px;
+    padding: 6px 10px;
+    gap: 4px;
+    min-height: 30px;
+  }
+  #mindRead {
+    width: 188px;
+    gap: 7px;
+    padding: 9px;
+  }
+  #mindRead .profileStrip i {
+    width: 34px;
+  }
+  #game.summit #announcement {
+    bottom: calc(var(--edge) + 94px);
+    font-size: 12px;
+  }
+  #game.summit #objectives button {
+    padding: 4px 7px;
+  }
+}
+@media (max-width: 940px), (max-height: 540px) {
+  #game.summit #announcement {
+    max-width: 38vw;
+    bottom: calc(var(--edge) + 80px);
+    padding: 5px 7px;
+    font-size: 11px;
+  }
+  #hallDock {
+    left: 52%;
+    bottom: calc(var(--edge) + 36px);
+  }
+  #hallDock > span,
+  #hallScope kbd,
+  #mindRead > span,
+  #mindRead .profileStrip i,
+  #mindRead .profileStrip small {
+    display: none;
+  }
+  #hallDock button,
+  .scopeHead button {
+    font-size: 11px;
+    padding: 6px 9px;
+  }
+  #mindRead {
+    width: 155px;
+    gap: 5px;
+    padding: 7px;
+  }
+  #mindRead .profileStrip b {
+    font-size: 12px;
+  }
+  #mindRead .hallValues div {
+    display: flex;
+    gap: 3px;
+    justify-content: center;
+    font-size: 10px;
+    padding: 3px 1px;
+  }
+  #mindRead .hallValues b {
+    font-size: 11px;
+  }
+  #mindRead p,
+  #mindRead small,
+  #mindRead .traces div {
+    font-size: 10px;
+  }
+  #mindRead .traces > div > i {
+    min-width: 10px;
+  }
+  #game.summit #hints span {
+    padding: 3px 5px;
+  }
+  #game.summit #objectives button {
+    font-size: 11px;
+    padding: 3px 6px;
+    min-height: 23px;
+  }
+  #game.summit #status,
+  #game.summit #area {
+    padding: 2px 3px;
+  }
+}
+@media (max-height: 530px) and (min-width: 480px) {
+  #hallScope {
+    top: 48px;
+  }
+  #game.summit #hints {
+    bottom: 6px;
+  }
+  #game.summit #time {
+    top: 6px;
+  }
+  #game.summit #announcement {
+    bottom: 83px;
+    max-width: 34vw;
+  }
+  #game.summit #tactical {
+    top: 44px;
+    gap: 3px;
+  }
+  #game.summit #tactical b {
+    display: none;
+  }
+  #game.summit #tactical button {
+    font-size: 11px;
+    padding: 5px 6px;
+  }
+  #hallDock {
+    bottom: 40px;
+  }
+  .hallSplash {
+    min-height: 105px;
+  }
+  .hallSplash > div {
+    padding: 12px;
+  }
+  .hallSplash b {
+    font-size: 18px;
+    margin-top: 4px;
+  }
+  #panel:has(.hallSplash, #contactReview) {
+    padding-block: 12px;
+  }
+  #panel .hallSplash p,
+  #panel .pressGoals p,
+  #panel .proofPart p {
+    font-size: 12px;
+    line-height: 1.42;
+  }
+  #panel:has(.hallSplash, #contactReview) h2 {
+    font-size: 19px;
+    margin-bottom: 7px;
+  }
+  .hallSplash .pressFace {
+    width: 27%;
+    background-position: left 6%;
+  }
+  .fileStrip {
+    margin: 7px 0;
+    padding: 6px 9px;
+    font-size: 12px;
+  }
+  .pressActions {
+    margin-top: 6px;
+  }
+  .pressAside {
+    margin-top: 5px;
+    font-size: 11px;
+  }
+  #panel .pressActions button {
+    font-size: 12px;
+    padding: 6px 10px;
+  }
+  #contactReview {
+    grid-template-columns: 1fr 1fr;
+  }
+  .roll canvas {
+    max-height: 145px;
+    object-fit: cover;
+  }
+  #panel .guestList button {
+    grid-template-columns: 52px auto;
+  }
+  .guestList i {
+    width: 52px;
+  }
+  .guestList {
+    gap: 3px;
+  }
+}
+@media (min-width: 480px) and (max-width: 660px) and (max-height: 510px) {
+  #game.summit #hallDock {
+    left: calc(50% + 34px);
+    padding: 3px;
+    gap: 3px;
+  }
+  #hallDock button,
+  .scopeHead button {
+    min-height: 27px;
+    font-size: 11px;
+    padding: 4px 6px;
+  }
+  #hallDock #identify {
+    min-width: 42px;
+  }
+  #game.summit #kit button {
+    padding: 5px 6px;
+    gap: 3px;
+  }
+  #mindRead {
+    width: 137px;
+    gap: 4px;
+    padding: 5px;
+  }
+  #mindRead .hallValues div {
+    gap: 1px;
+    white-space: nowrap;
+  }
+  #game.summit #tactical {
+    left: calc(50% - 37px);
+  }
+  #game.summit #tactical button {
+    padding-inline: 4px;
+  }
+  #mindRead p {
+    display: none;
+  }
+  #mindRead .traces > div {
+    gap: 3px;
+  }
+  #game.summit #hints button {
+    padding: 5px 3px;
+  }
+}
+@media (max-width: 479px), (max-width: 620px) and (min-height: 511px) {
+  #hallScope {
+    top: auto;
+    bottom: 150px;
+    right: 9px;
+    flex-direction: column-reverse;
+  }
+  #hallDock {
+    left: 46%;
+    bottom: 189px;
+    padding: 3px;
+    gap: 3px;
+  }
+  #hallDock button {
+    min-height: 33px;
+    padding: 6px 11px;
+    font-size: 12px;
+  }
+  #hallDock #identify {
+    min-width: 55px;
+  }
+  .scopeHead button {
+    min-height: 29px;
+    font-size: 11px;
+    padding: 5px 6px;
+  }
+  .scopeHead {
+    gap: 4px;
+  }
+  .scopeHead button svg {
+    display: none;
+  }
+  #game.summit #zoom {
+    bottom: calc(100% + 78px);
+  }
+  #game.summit #area {
+    display: none;
+  }
+  #mindRead {
+    position: absolute;
+    right: 33px;
+    bottom: 83px;
+    width: 144px;
+  }
+  #game.summit #kit button {
+    padding: 5px 6px;
+    gap: 3px;
+  }
+  #game.summit #kit {
+    gap: 4px;
+    left: 9px;
+  }
+  #game.summit #hints {
+    bottom: 112px;
+  }
+  #game.summit #announcement {
+    bottom: auto;
+    top: 114px;
+    max-width: 93vw;
+    font-size: 11px;
+    padding: 5px 8px;
+  }
+  #game.summit.isPaused #announcement {
+    top: 173px;
+  }
+  #game.summit #tactical {
+    top: 112px;
+    gap: 4px;
+  }
+  #game.summit #tactical b {
+    display: none;
+  }
+  #game.summit #tactical button {
+    padding: 5px 8px;
+  }
+  #game.summit #brief {
+    margin-bottom: 7px;
+  }
+  #game.summit #objectives {
+    gap: 4px;
+  }
+  #game.summit #objectives button {
+    font-size: 11px;
+    line-height: 1.3;
+  }
+  #game.summit .marker b {
+    font-size: 11px;
+  }
+  #game.summit #status {
+    font-size: 10px;
+  }
+  #panel:has(.hallSplash, #pressBoard, #contactReview, .pressHelp) {
+    padding: 17px;
+  }
+  .hallSplash {
+    min-height: 160px;
+  }
+  .hallSplash > div {
+    padding: 14px 12px;
+  }
+  .hallSplash small {
+    font-size: 10px;
+    letter-spacing: 0.02em;
+  }
+  .hallSplash .pressFace {
+    width: 36%;
+    background-size: auto 200%;
+    background-position: 6% 0;
+  }
+  #panel .hallSplash p,
+  #panel .pressGoals p {
+    font-size: 12px;
+    line-height: 1.65;
+  }
+  .pressActions {
+    gap: 6px;
+    margin-top: 12px;
+  }
+  #panel .pressActions button {
+    font-size: 12px;
+    flex: 1;
+    padding: 9px 7px;
+  }
+  #panel:has(.hallSplash) .pressActions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .fileStrip {
+    gap: 8px;
+    line-height: 1.5;
+    margin: 11px 0;
+    padding: 7px 9px;
+    font-size: 12px;
+  }
+  .fileStrip b {
+    gap: 4px;
+  }
+  .profileStrip {
+    gap: 10px;
+  }
+  .profileStrip i {
+    width: 56px;
+  }
+  .pressAside {
+    font-size: 11px;
+    line-height: 1.5;
+  }
+  #contactReview {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .guestList {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+  }
+  #panel .guestList button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 1px;
+    padding: 4px;
+  }
+  #panel .guestList button b,
+  #panel .guestList button small {
+    align-self: center;
+  }
+  .guestList i {
+    width: 100%;
+  }
+  .guestList b {
+    font-size: 13px;
+  }
+  .guestList small {
+    font-size: 11px;
+  }
+  #panel .proofPart p {
+    margin: 6px 0;
+    font-size: 13px;
+  }
+  .hallReasons {
+    grid-template-columns: 1fr;
+    gap: 7px;
+  }
+  .hallReasons small {
+    margin-top: 4px;
+  }
+  #panel .lensOpts button {
+    font-size: 12px;
+  }
+  #panel .lensOpts.uses button {
+    font-size: 11px;
+  }
+  .pressJournal {
+    max-height: 104px;
+  }
+  .routeTable.summit td,
+  .routeTable.summit th {
+    font-size: 10px;
+    padding-inline: 2px;
+  }
+}
+@media (max-width: 479px) and (max-height: 675px) {
+  #mindRead {
+    position: fixed;
+    top: 150px;
+    bottom: auto;
+    right: 9px;
+  }
+  #mindRead p {
+    display: none;
+  }
+  #game.summit .marker.compact b {
+    padding: 4px;
+    font-size: 10px;
+  }
+}
+@media (max-width: 359px) {
+  #game.summit #kit button svg {
+    display: none;
+  }
+  #game.summit #kit button {
+    font-size: 10px;
+  }
+  #game.summit #hallDock {
+    left: 44%;
+  }
+  #hallDock button {
+    padding-inline: 8px;
+  }
+}
+
+.proofTabs {
+  margin: 6px 0 12px;
+  flex-wrap: wrap;
+}
+#panel .proofTabs button {
+  font-size: 12px;
+  min-width: 7em;
+  padding: 6px;
+}
+.planWhy {
+  font-size: 12px;
+  color: #ffda94;
+  margin: 2px 0 8px;
+}
+.judgeHistory {
+  margin: 9px 0;
+  color: #b2c8d2;
+  font-size: 12px;
+  background: #071723ad;
+  border: 1px solid #bdd5f32b;
+  border-radius: 4px;
+}
+.judgeHistory summary {
+  display: flex;
+  align-items: center;
+  color: #ffe2ab;
+  cursor: pointer;
+  gap: 7px;
+  padding: 9px 12px;
+}
+.judgeHistory summary:after {
+  content: '＋';
+  margin-left: auto;
+}
+.judgeHistory[open] summary:after {
+  content: '−';
+}
+.judgeHistory article {
+  padding: 10px 12px;
+  border-top: 1px solid #bdd5f330;
+  line-height: 1.7;
+}
+.judgeHistory table {
+  border-collapse: collapse;
+  width: 100%;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.judgeHistory td,
+.judgeHistory th {
+  padding: 4px;
+  border-bottom: 1px solid #bdd5f320;
+}
+.judgeHistory article p,
+#panel .judgeHistory article p {
+  margin: 4px 0;
+  font-size: 12px;
+  color: #9eb9c4;
+}
+.judgeHistory .chosen {
+  background: #133637;
+  color: var(--a);
+  font-weight: bold;
+}
+.judgeHistory small {
+  display: block;
+  font-size: 11px;
+  margin: 5px 12px 12px;
+}

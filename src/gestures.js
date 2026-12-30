@@ -3,6 +3,13 @@ import { playback } from './connections.js'
 // Facing octants in the painted scene. Paired transfers instead use the
 // other operative's actual location, so the two hands always meet inside.
 const facing = {
+  proofCn: 2,
+  proofEn: 1,
+  pressCam: 2,
+  liftDoor: 6,
+  approve: 6,
+  trace0: 6,
+  trace1: 6,
   contact: 0,
   clue: 1,
   piano: 5,
@@ -82,6 +89,8 @@ const props = {
     'contact',
     'terrace',
     'frontDesk',
+    'trace0',
+    'trace1',
     'concierge',
     'sendBoat',
     'signFox',
@@ -94,9 +103,12 @@ const props = {
     'collectSouth',
   ],
   case: ['clue', 'tape', 'projector', 'casefile', 'copyHub', 'service', 'reflector'],
-  lens: ['cameraDeck', 'camera', 'window', 'exhibit'],
+  lens: ['pressCam', 'cameraDeck', 'camera', 'window', 'exhibit'],
   piano: ['piano'],
   sign: [
+    'proofCn',
+    'proofEn',
+    'approve',
     'seal',
     'dispatch',
     'bar',

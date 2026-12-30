@@ -1,5 +1,6 @@
 // A case is immutable for the duration of a run. The same clues survive a
 // rewind or reload. Finishing the case advances that mission's rotation.
+import { hallFacts } from './atrium.js'
 import { coastFact } from './coast.js'
 import { evidence, puzzles } from './campaign.js'
 const cuts = [
@@ -79,5 +80,12 @@ export function caseFile(s) {
   return (cases[n] ??= makeCase(n))
 }
 export const proofFor = (s) => caseFile(s).proof[s.puzzle]
-export const fact = (s, k) => (s.mode === 'tide' ? coastFact(s, k) : caseFile(s).facts[k])
+export function fact(s, k) {
+  if (s.hall) {
+    if (k === 'exchange' && s.hall.proof?.method === 'trace') return '译审席查到了来件人的随身物品记录。'
+    if (k === 'identify') return '来宾身份与手中的物品相符，已确认接应者。'
+    return hallFacts[k]
+  }
+  return s.mode === 'tide' ? coastFact(s, k) : caseFile(s).facts[k]
+}
 export const caption = (s) => '档案 ' + pair((s.edition ?? 0) + 1)

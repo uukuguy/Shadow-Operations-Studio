@@ -9,7 +9,7 @@ const fraction = (p, n) => Math.min(n - 1, Math.floor(Math.max(0, p) * n))
 // A faster interview therefore still contains the actual pen / stamp beat.
 export function poseFor(a, s, agent) {
   const t = s.tick / 30
-  const low = agent && !!s.team[0].active
+  const low = agent && !s.hall && !!s.team[0].active
   const pace = agent && a.deckStep !== s.tick ? paceOf(a) : 0
   if (agent && a.rise != null && a.rise < 0.72) return 89 - fraction(a.rise / 0.72, 4)
   if (a.moving) {

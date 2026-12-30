@@ -64,10 +64,26 @@ try {
   await p.locator('[data-do=applyTime]').click()
   await p.keyboard.press('d')
   assert.ok(await p.locator('#tideSeek').isVisible())
+  await p.keyboard.press('d')
+  await p.locator('#settings').click()
+  await p.locator('[data-do="home"]').click()
+  await p.locator('#home-choose').click()
+  await p.locator('#start-summit').click()
+  await waitForScene(p)
+  await p.locator('[data-do="guided"]').click()
+  await p.locator('[data-do="post"]').waitFor({ timeout: 30000 })
+  assert.match(await p.locator('#panel h2').innerText(), /玻璃廊桥/)
+  await p.locator('[data-do="takeover"]').click()
+  await p.keyboard.press('s')
+  assert.match(await p.locator('#announcement').innerText(), /当前页面/)
+  await p.keyboard.press('l')
+  await p.locator('#kitOpen').click()
+  await p.locator('.judgeHistory summary').click()
+  assert.match(await p.locator('.judgeHistory').innerText(), /8\.1s/)
   assert.deepEqual(errors, [])
   assert.deepEqual(requests, [])
   console.log(
-    'PASS: isolated HTML with offline networking, temporary saves, resume, train clock, chess and bridge schedule.',
+    'PASS: isolated HTML with offline networking, temporary saves, resume, train clock, chess, bridge and observed summit decision.',
   )
 } finally {
   await browser.close()

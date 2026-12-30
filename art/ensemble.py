@@ -102,15 +102,15 @@ wardrobe=[
     ('1c526e','528395','f9d296','1b3047','34252a','271f27'),
 ]
 
-def figure(kind,pose):
+def figure(kind,pose,scene_pose=None):
     coat,lining,trim,pants,hair,boots=wardrobe[kind]
     agent=kind<3
     guard=kind==3
-    slim=kind in (1,5,7)
+    slim=kind in (1,5,7,9,12,15,17)
     tech=kind==2
     elder=kind==4
     service=kind==7
-    skin='df9974' if kind in (0,2,3,6) else 'f2bb95'
+    skin='df9974' if kind in (0,2,3,6,8,10) else 'f2bb95'
     m=Model()
     blob,box,sleeve,loft=m.blob,m.box,m.sleeve,m.add
     # Pose slots: relaxed, stride, lower stride, hide, inspect, discuss.
@@ -194,6 +194,12 @@ def figure(kind,pose):
         nod=.292
         twist=.11*sin(frame*pi/2)
         lean=.15
+    if scene_pose:
+        center+=scene_pose.offset
+        lean+=scene_pose.lean
+        twist+=scene_pose.twist
+        nod+=scene_pose.nod
+        gaze+=scene_pose.gaze
     torso=shift(center)@spin(lean,roll,twist)
     for side in (-1,1):
         # Heel contacts the floor as the opposite knee leads. The trailing
@@ -239,7 +245,7 @@ def figure(kind,pose):
             box(ident,at(hip,k,.47)+V((.086*side,0,.05)),.071,.153,.03,lining)
     breadth=.186 if slim else (.241 if tech else .215)
     loft(torso,[(-.097,.154,.099),(-.035,.179,.125),(.07,breadth*.7,.12),(.26,breadth*.85,.139),(.39,breadth,.155),(.484,breadth*1.02,.128),(.539,.094,.107)],coat,16)
-    if kind in (4,5,6):
+    if kind in (4,5,6,8,9,12,16):
         loft(torso,[(-.23,.207,.16),(-.185,.214,.153),(.09,.18,.141),(.16,.168,.128)],coat,16)
     loft(torso,[(.002,.17,.124),(.017,.18,.129),(.075,.18,.13),(.083,.169,.121)],'20202a')
     box(torso,(0,-.132,.046),.085,.032,.049,'9f9486')
@@ -263,10 +269,11 @@ def figure(kind,pose):
         for flank in (-1,1):
             box(torso,(.158*flank,0,.505),.12,.071,.039,'cfb37f')
     else:
-        scarf='bfa98c' if elder else 'ebac67' if slim else '873834'
+        scarf=lining if kind>=8 else 'bfa98c' if elder else 'ebac67' if slim else '873834'
         loft(torso,[(.452,.147,.139),(.51,.157,.15),(.564,.132,.132)],scarf)
         box(torso,(.083,-.141,.367),.093,.049,.247,scarf)
 
+    if scene_pose:scene_pose.props(m,torso)
     # Props and grips refer to the same transforms so they stay in the
     # hands through all eight camera angles, including foreshortened views.
     if offer:
@@ -343,6 +350,7 @@ def figure(kind,pose):
         if sign:hand=board@V((-.166,0,.009)) if side<0 else pen@V((0,0,.082))
         if radio and side>0:hand=at(hand,torso@V((.183,-.033,.667)),t)
         if meter: hand=rig@V((.17*side,.018,0))
+        if scene_pose:hand=scene_pose.grip(side,hand)
         elbow=knee(shoulder,hand,V((side*.58,.57,-1)),.296)
         blob(ident,shoulder,.101 if slim else .118,.111,.106,coat)
         sleeve(shoulder,elbow,.099 if slim else .115,.079,coat,True)
@@ -368,7 +376,7 @@ def figure(kind,pose):
         blob(head,(sign*.115,-.028,.061),.023,.06,.068,hair)
         box(head,(sign*.052,-.128,.005),.066,.019,.016,hair)
         blob(head,(sign*.053,-.129,-.023),.017,.012,.009,'25222a',8,4)
-        if tech or elder:
+        if tech or elder or kind==8:
             box(head,(sign*.055,-.137,-.017),.095,.025,.052,'191921')
             box(head,(sign*.055,-.151,-.017),.073,.009,.029,'5a615b')
             box(head,(sign*.109,-.075,-.012),.02,.141,.017,'191922')
@@ -396,9 +404,10 @@ def figure(kind,pose):
     if agent:
         blob(head,(.132,0,-.014),.031,.058,.065,'1d222c')
         blob(head,(.159,0,-.014),.014,.036,.037,trim)
+    if scene_pose:scene_pose.details(m,head)
     return m
 
-def make_sheet(kind, test=False, action=False):
+def make_sheet(kind, test=False, action=False, summit=None):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene=bpy.context.scene
     scene.world=bpy.data.worlds.new('Studio')
@@ -410,20 +419,34 @@ def make_sheet(kind, test=False, action=False):
     gallery=[31,35,43,53,56,59,61,65,88,69,74,81,83] if action else [0,24]
     rows=len(gallery) if test else 20 if action else (15 if kind<3 else 9)
     cols=8 if test else 24 if action else 16
+    closeup=summit is not None and kind in (7,8)
+    if summit:
+        gallery=summit.frames(kind,test)
+        rows=len(gallery) if test else len(gallery)//3
+        cols=8 if test else 24
+        if closeup:
+            cols=4 if test else 12
+            rows=len(gallery)//cols
     # Every instance sits on the same plane in camera space. Footprints can
     # never shadow the next cell and the in-game renderer supplies ground shadows.
     elevation=math.radians(27)
     up=V((0,sin(elevation),cos(elevation)))
     towards=V((0,-cos(elevation),sin(elevation)))
     cell_w, cell_h=(126,161) if action else (144,184)
+    if summit:cell_w,cell_h=summit.cell(kind)
     height=2.39
     width=height*cell_w/cell_h
     heading=pi/2
-    for i in range(rows*cols//8):
+    for i in range(rows*cols if closeup else rows*cols//8):
         pose=gallery[i] if test else i+30 if action else i if kind<3 or i<13 else (i-13)%4+26
-        mesh=figure(kind,pose).mesh("Pose%02d"%pose)
-        for a in range(8):
-            k=i*8+a
+        if summit:
+            motion=gallery[i]
+            pose=motion.pose
+            mesh=figure(motion.kind,pose,motion).mesh("Press%02d"%i)
+        else:
+            mesh=figure(kind,pose).mesh("Pose%02d"%pose)
+        for a in ([0 if kind==7 else 4] if closeup else range(8)):
+            k=i if closeup else i*8+a
             ob=bpy.data.objects.new('Player',mesh)
             scene.collection.objects.link(ob)
             x=(k%cols+.5-cols*.5)*width
@@ -453,19 +476,20 @@ def make_sheet(kind, test=False, action=False):
     data.type='ORTHO'
     data.ortho_scale=max(height*rows,width*cols)
     scene.render.engine='CYCLES'
-    scene.cycles.samples=5 if test else 12
+    scene.cycles.samples=5 if test else 16 if closeup else 12
     scene.cycles.max_bounces=1
     scene.cycles.use_denoising=False
     scene.view_settings.view_transform='AgX'
     scene.view_settings.look='AgX - Medium High Contrast'
     scene.render.resolution_x=cell_w*cols
     scene.render.resolution_y=cell_h*rows
-    scene.render.resolution_percentage=100 if not test else 160
+    scene.render.resolution_percentage=100 if not test or closeup else 160
     scene.render.film_transparent=True
     scene.render.image_settings.file_format='PNG' if test else 'WEBP'
     scene.render.image_settings.color_mode='RGBA'
-    scene.render.image_settings.quality=92
+    scene.render.image_settings.quality=96 if closeup else 92
     target=('playtest/v4/gallery%d.png' if test else 'assets/action%d.webp') if action else ('playtest/pose%d.png' if test else 'assets/cast%d.webp')
+    if summit:target='playtest/v5/proof%d.png' if test else 'assets/press%d.webp'
     scene.render.filepath=os.path.abspath(target%kind)
     bpy.ops.render.render(write_still=True)
 

@@ -60,7 +60,17 @@ export function direct(s, ids, p, key, append = false) {
   for (const id of ids) {
     const a = s.team[id]
     const keep = a.orders[0]?.key
+    // An observation post is a follow-up to proofing. Changing the post
+    // should replace only the observation leg, even en route to the desk.
+    const thenPost =
+      s.hall &&
+      ((keep === 'proofEn' && (key?.startsWith('listen') || key?.startsWith('trace'))) ||
+        (keep === 'proofCn' && key === 'pressCam'))
+    if (thenPost && !append && a.orders.length > 1 && a.orders[1].key?.startsWith('listen'))
+      a.orders.length = 1
+    if (thenPost && has(a, key)) return { ok: true, repeat: true }
     const side =
+      thenPost ||
       (s.tide && keep === 'wideShot' && key && key !== keep) ||
       (rail && keep === 'passenger' && key && key !== keep) ||
       (s.stage === 6 && ['camera', 'fountain'].includes(keep) && points[key]?.who === id && !has(a, key))
