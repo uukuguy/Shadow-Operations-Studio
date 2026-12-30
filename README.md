@@ -2,6 +2,10 @@
 
 **Shadow Operations Studio　｜　V8.0.0　｜　即时战术与回合解谜　｜　中文**
 
+**[下载可直接玩的离线版 ZIP](https://github.com/uukuguy/Shadow-Operations-Studio/archive/refs/tags/play-v8.0.0.zip)**　｜　[查看最新发行版](https://github.com/uukuguy/Shadow-Operations-Studio/releases/latest)
+
+解压 ZIP 后，用 Chrome 或 Edge 打开 `Shadow-Operations-Studio.html`。Releases 页的 **Source code (zip)** 里也是完整游戏。仓库主分支保留开发源码。
+
 峰会前夜，网上流传出一段中美代表闭门会谈的录音。声学教授林闻川发现其中少了半句话，主动请求国安小组协助核验。你要同时指挥青龙、白狐和墨子，在海港市找回原声，在午夜列车上完成双签。天亮后，一张被裁剪过的科考船照片把小队引向海边。上午的联合发布会快开场了，一名手持红色文件夹的送稿人出现在会场。
 
 故事、地点与角色均属虚构。全程采用非暴力行动。小队靠观察、交谈、设备和相互掩护完成任务。
