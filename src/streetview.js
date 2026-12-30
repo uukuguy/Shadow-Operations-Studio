@@ -38,7 +38,7 @@ import {
   sheetFrame,
   stepFrame,
 } from './cinematography.js'
-import { operatives } from './level.js'
+import { operatives } from './cast.js'
 
 const clips = {
   walk: [0, 12, 0, 0],
@@ -59,7 +59,15 @@ export function duetPose(s, a) {
   if (motion === 'lift') progress = clip(elapsed / 14)
   if (motion === 'answer') {
     const start = a.id === 4 ? a.signalAt : a.nodAt
-    progress = clip(a.id === 4 ? (t - start + 15) / 59 : (t - start + 3) / 29)
+    progress = clip(
+      a.id === 4
+        ? t < start
+          ? 0.3 * clip((t - start + 11) / 11)
+          : t < start + 32
+            ? 0.3 + (0.38 * (t - start)) / 32
+            : 0.68 + (0.32 * (t - start - 32)) / 12
+        : (t - start + 3) / 29,
+    )
   }
   if (motion === 'doubt') progress = clip(elapsed / 29)
   if (motion === 'fold') progress = clip(elapsed / 20)
@@ -100,6 +108,14 @@ function gestureLabel(s, a) {
   if (a.moving)
     return a.intention === 'clock' ? '往西走' : a.intention === 'stay' ? '回到原处' : '往东走'
   if (o.live && o.phase === 2 && a.behavior === 'give') return a.id === 3 ? '递出校样' : '展开存根'
+  if (s.hard && o.phase === 2 && !o.live && a.physical)
+    return a.id === 3
+      ? a.intention === 'press'
+        ? '摊开校样'
+        : '收好校样'
+      : a.intention === 'stay'
+        ? '按住折缝'
+        : '扶帽欲行'
   if (a.intention && (!o.live || o.phase >= 2)) return '去向 · ' + destinations[a.intention].name
   if (a.behavior === 'doubt' && s.tick - a.since < 29) return a.id === 4 ? '扶帽辨认' : '推镜核对'
   if (a.behavior === 'fold') return '收起纸页'

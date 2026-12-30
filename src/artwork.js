@@ -43,9 +43,11 @@ const paths = [
   'assets/duet1.webp',
   'assets/duet2.webp',
   'assets/duet3.webp',
+  'assets/foundry.webp',
 ]
 const cast = [8, 9, 10, 11, 12, 13, 14, 15, 19, 20, 21]
 const sheets = {
+  foundry: [40, ...cast, 28, 29],
   oriole: [34, 35, 36, 37, 38, 39, ...cast, 28, 29],
   classic: [0, 1],
   city: [0, 1, 2, 16, 22, ...cast],

@@ -1,3 +1,4 @@
+import { numberReport } from './lineage.js'
 import { episode } from './episodes.js'
 import { icon } from './icons.js'
 import {
@@ -68,7 +69,7 @@ export function expose(source) {
   const m = episode(source)
   const cuts = []
   let i = 0,
-    state = initialField(m, hard, edition)
+    state = initialField(m, hard, edition, ops.context)
   const originals = ops.choices
   function decide() {
     const item = originals[i]
@@ -225,7 +226,7 @@ export function fieldPlayer({ library, audio, prefs, store, leave, start, load, 
       'intro',
       m.name,
       `<div class="foIntroArt ${m.key}"><span>${m.area}　/　${m.time}</span></div>
-   <div class="foIntroGrid"><div><p>${m.intro}</p><div class="foQuote">${monogram(Math.max(0, names.indexOf(m.voice[0])))}<div><b>${m.voice[0]}</b><p>${m.voice[1]}</p></div></div></div>
+   <div class="foIntroGrid"><div><p>${m.leadIn?.(s) || m.intro}</p><div class="foQuote">${monogram(Math.max(0, names.indexOf(m.voice[0])))}<div><b>${m.voice[0]}</b><p>${m.voice[1]}</p></div></div></div>
    <div class="foObjectives"><b>本关任务</b><p>${m.brief}</p>${hintList(traits)}</div></div>
    <div class="foHint">${icon('pause', 14)} 关键判断自动暂停，所有命令都能从容安排。</div>
    <div class="foActions">${action('home', '主菜单')}${action('help', '行动手册')}${action('deploy', '进入现场　→', 'primary')}</div>`,
@@ -264,6 +265,8 @@ export function fieldPlayer({ library, audio, prefs, store, leave, start, load, 
     $('game').inert = true
     s = structuredClone(source)
     m = episode(s)
+    aim = -1
+    $('foScroll').scrollTop = 0
     audio.scene(s.mode)
     Object.assign(root.dataset, { mode: s.mode })
     running = over = false
@@ -332,7 +335,6 @@ export function fieldPlayer({ library, audio, prefs, store, leave, start, load, 
     remember()
     if (o.live && key === 'badge') {
       if (!prepareBadge(s, value)) return revision.pop()
-      o.choices.at(-1).plan.badge = value
     } else if (!selectOrder(s, m, key, value)) {
       revision.pop()
       return
@@ -474,7 +476,7 @@ export function fieldPlayer({ library, audio, prefs, store, leave, start, load, 
       `<div class="foPlayback"><div>
   <canvas id="foMovie" width="1056" height="660"></canvas>
   <div class="foTransport">${tool('filmPrev', '上一个事件', 'rewind')}${tool('filmPlay', '播放或暂停', 'play')}<input type="range" id="foSeeker" min="0" max="${tape.tick}" value="${marker}" step="1" aria-label="回看进度"><output id="foMoment"></output>${tool('filmNext', '下一个事件', 'play')}</div>
-  <div id="foTranscript"></div></div>
+  ${m.playback?.(tape) || ''}<div id="foTranscript"></div></div>
   <div class="foPlaybackAside">${twinView}<div id="foJournal">${log.map(logItem).join('') || '<p>行动后会留下记录。</p>'}</div></div></div>
   <div class="foActions">${action('filmRate', '0.5×')}${action('filmStart', '从头回看')}${action(back, back === 'report' ? '回到结案' : back === 'archive' ? '情报档案' : '回到现场', 'primary')}</div>`,
       'FIELD RECORD　/　' + fileName(tape),
@@ -499,6 +501,13 @@ export function fieldPlayer({ library, audio, prefs, store, leave, start, load, 
     const faces = $('foFaces')
     if (faces)
       twin(episode(tape))(faces.getContext('2d'), library.images, shown, faces.width, faces.height)
+    const strip = dlg.querySelector('.sightStrip')
+    if (strip)
+      for (const dot of strip.querySelectorAll('.sightNow')) {
+        dot.hidden = t < +strip.dataset.in || t > +strip.dataset.out
+        dot.style.left =
+          100 * clip((t - strip.dataset.in) / (strip.dataset.out - strip.dataset.in + 1)) + '%'
+      }
     $('foMoment').textContent = clock(t)
     $('foSeeker').value = t
     dlg.querySelector('[data-op=filmPlay]').innerHTML = icon(replay.playing ? 'pause' : 'play', 17)
@@ -555,6 +564,7 @@ export function fieldPlayer({ library, audio, prefs, store, leave, start, load, 
     const records = store.read('records') || {}
     const old = records[key] || {}
     const entry = record(s, old, r, stamp(s.tick))
+    numberReport(records, entry)
     records[key] = entry
     store.write('records', records)
     store.write('resume', null)
@@ -605,7 +615,7 @@ export function fieldPlayer({ library, audio, prefs, store, leave, start, load, 
     root.dataset.phase = phase
     root.dataset.running = running ? '1' : '0'
     $('foTime').textContent = clock(s.tick)
-    const showTwin = !!twin(m) && phase < 2
+    const showTwin = !!twin(m) && (m.showClose?.(s) ?? phase < 2)
     const status = running ? '行动中' : live ? '战术暂停' : '等待部署'
     $('foStatus').textContent = status + (stopAt ? ' · 至 ' + clock(stopAt) : '')
     $('foSpeed').textContent = speed + '×'

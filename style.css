@@ -7967,3 +7967,197 @@ dialog:has(#handbook) {
     padding-bottom: 9px;
   }
 }
+
+.tile.foundry .art,
+.foIntroArt.foundry,
+.frame-11 i {
+  background:
+    linear-gradient(0deg, #071722a6, transparent 65%),
+    url(assets/foundry.webp) center 45% / cover no-repeat;
+}
+.foOpts.compact {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+.pressCount {
+  color: #a7c7d6;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+  font-size: 13px;
+  margin-top: 12px;
+}
+.pressCount b {
+  color: var(--teal);
+}
+#fieldOps[data-mode='foundry'] #foCustom:not(:empty) {
+  padding-top: 8px;
+  clear: both;
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  #fieldOps[data-mode='foundry'] .pressCount {
+    margin-top: 6px;
+  }
+}
+
+/* The no-clock investigation at the conference and the paper seam. */
+.mindWhat {
+  margin: 12px 0;
+  font-size: 13px;
+  color: #c0d6df;
+}
+.mindWhat summary {
+  cursor: pointer;
+  color: #85e0d0;
+}
+.mindWhat small {
+  display: block;
+  margin-top: 8px;
+}
+#panel .mindWhat p {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin: 5px 0;
+  font-size: 12px;
+}
+.mindWhat p span {
+  margin-left: auto;
+  color: #c7dbe4;
+}
+#panel .cutList {
+  padding-top: 0;
+  flex-wrap: wrap;
+}
+#panel .cutList button {
+  background: transparent;
+  border-color: #477084;
+  color: #c7e9ee;
+  min-height: 24px;
+  padding: 2px 10px;
+}
+#panel .cutList button:hover {
+  border-color: #75e9ce;
+}
+#panel:has(.torn) {
+  width: min(94vw, 585px);
+}
+.torn > svg {
+  display: block;
+  max-height: 38dvh;
+  width: 100%;
+  border: 1px solid #475e69;
+  border-radius: 8px;
+  background:
+    repeating-linear-gradient(90deg, #1a303a 0 1px, transparent 1px 18px),
+    repeating-linear-gradient(#1a303a 0 1px, #10212e 1px 18px);
+}
+.torn > div {
+  display: flex;
+  align-items: center;
+  margin-top: 10px;
+  justify-content: space-between;
+  gap: 3px;
+}
+.torn output {
+  font: 600 13px system-ui;
+  color: #ffcb84;
+}
+#panel .torn p {
+  font-size: 14px;
+  line-height: 1.6;
+}
+#panel .torn > div button {
+  font-size: 13px;
+  padding: 8px 13px;
+}
+
+.sightStrip {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  color: #cbe7ec;
+  margin: 10px 0 6px;
+  padding: 8px 9px;
+  background: #071724a8;
+  border: 1px solid #80c3d02a;
+  border-radius: 6px;
+}
+.sightStrip div {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.sightStrip i {
+  flex: 1;
+  position: relative;
+  height: 13px;
+  background: #29405299;
+  border-radius: 2px;
+}
+.sightStrip div b {
+  min-width: 36px;
+  text-align: right;
+  color: #b7d8de;
+  font:
+    12px ui-monospace,
+    monospace;
+}
+#fieldOps .sightStrip i button,
+#fieldDialog .sightStrip i button {
+  background: #7cdecd;
+  min-width: 0;
+  border: 0;
+  border-radius: 1px;
+  padding: 0;
+  min-height: 0;
+  position: absolute;
+  display: block;
+  height: 100%;
+  top: 0;
+}
+#fieldOps .sightStrip i button.cut,
+#fieldDialog .sightStrip i button.cut {
+  background: repeating-linear-gradient(115deg, #70818c 0 3px, #536776 3px 6px);
+}
+#fieldOps .sightStrip i button.flicker,
+#fieldDialog .sightStrip i button.flicker {
+  background: #edb363;
+}
+.sightStrip i button:hover {
+  filter: brightness(1.3);
+}
+.sightStrip i button:after {
+  content: '';
+  position: absolute;
+  inset: -5px 0;
+}
+.sightStrip u,
+.sightStrip em {
+  height: 21px;
+  width: 2px;
+  position: absolute;
+  top: -4px;
+  background: #ffc57d;
+  pointer-events: none;
+}
+.sightStrip em {
+  width: 3px;
+  background: #fff;
+  box-shadow: 0 0 3px #00151a;
+}
+.sightStrip small {
+  font-size: 11px;
+  color: #a1b9c5;
+}
+
+#fieldOps[data-mode='foundry'][data-phase='4'] .foDocs,
+#fieldOps[data-mode='oriole'][data-phase='2'] .foDocs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+#fieldOps[data-mode='foundry'][data-phase='4'] .foFact {
+  margin: 2px 0 0;
+}

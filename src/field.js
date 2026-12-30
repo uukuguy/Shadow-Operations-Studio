@@ -1,4 +1,4 @@
-// The second half of the campaign uses a shared 30 Hz field clock.
+// Chapters 05 onwards use a shared 30 Hz field clock.
 // A turn is a continuous scene with a real walking distance. A decision
 // is a boundary on that clock. Waiting for input never consumes a tick.
 export const names = ['青龙', '白狐', '墨子']
@@ -26,7 +26,7 @@ export const teamMember = ([x, y, face = 0], id) => ({
   behavior: 'idle',
   since: 0,
 })
-export function initialField(m, hard, edition) {
+export function initialField(m, hard, edition, context = {}) {
   const s = {
     mode: m.key,
     stage: 17 + m.number,
@@ -45,6 +45,7 @@ export function initialField(m, hard, edition) {
     end: null,
     puzzle: null,
     ops: {
+      context: structuredClone(context),
       phase: 0,
       from: 0,
       live: false,
@@ -177,9 +178,9 @@ export function fieldTape(s) {
     hard: s.hard,
     edition: s.edition,
     tick: s.tick,
-    team: s.team,
+    team: structuredClone(s.team),
     ops: structuredClone(s.ops),
-    found: s.found,
+    found: { ...s.found },
     end: s.end,
   }
 }

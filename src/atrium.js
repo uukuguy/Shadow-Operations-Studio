@@ -171,6 +171,7 @@ export function hallGoals(s) {
   return items
 }
 export const hallFacts = {
+  margin:'红夹纸边上有晚报的排字章。七路电车，17:40，铃响后付印。',
   proofCn: '中方代表确认，中文底稿写的是「共同发布」。',
   proofEn: '美方联络员确认，双方只同意联合发布这一版译文。',
   pressCam: '主摄已架设，转到研判面板可以切换取景区域。',

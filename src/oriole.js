@@ -103,6 +103,7 @@ export function markersFor(s) {
     [leave, '第一轮判断'],
     [clear, '车尾离开'],
     [clear + 42, '第二次回望'],
+    [clear + 82, '把手放在纸上'],
   ].filter(([t]) => t > s.tick && t <= [leave, clear + 82, Infinity][s.ops.phase] && s.ops.phase < 2)
 }
 function create(s) {
@@ -147,6 +148,7 @@ export function prepareBadge(s, key) {
   if (o.phase || o.badgeAt != null || !Object.hasOwn(markNames, key)) return false
   if (key !== 'none' && crossing(s, kiosk[key]) < s.tick) return false
   o.plan.badge = key
+  if (o.live && o.choices?.length) o.choices.at(-1).plan.badge = key
   return true
 }
 function signal(s, w, delay, repeat = false) {
@@ -209,6 +211,20 @@ function decide(s, a, again) {
                 ? '发出了警示，没等到可信的回音。'
                 : '没有认出核验人员，不必再去天桥。'
   a.reason = reason
+  if (s.hard && again) {
+    // Their internal decision is sealed until the player commits both
+    // observers. The replay preserves the same field of information.
+    const clue = isGray
+      ? change
+        ? '把纸夹进了外套内侧。'
+        : '把纸摊回红夹。'
+      : change
+        ? '合上报纸，手摸到帽檐。'
+        : '食指仍压着折缝。'
+    a.physical = clue
+    remember(s, a, 'rethink', isGray ? '整理校样' : '收拢报纸', clue, 0)
+    return
+  }
   remember(
     s,
     a,
@@ -222,6 +238,43 @@ function decide(s, a, again) {
 function turnToward(a, b, limit = 0.155) {
   face(a, axis(a, b), limit)
   a.look = a.face
+}
+// Compact spans keep the original sight line on the recording, including
+// the intervals when a physical gesture was sent but could not be read.
+function gesture(s, track, sent, inView, misread = false) {
+  if (!sent) return
+  const spans = (s.ops.gaze ??= [])
+  const shade = misread ? 'flicker' : inView ? 'clear' : 'cut'
+  const last = spans.findLast((x) => x.track === track)
+  if (last && last.end + 1 === s.tick && last.shade === shade) last.end = s.tick
+  else spans.push({ track, start: s.tick, end: s.tick, shade })
+}
+export function sightStrip(s, focus = false) {
+  const o = s.ops
+  if (!o.gaze?.length && !o.phase) return ''
+  const from = Math.max(0, Math.min(o.cover - 67, o.gaze?.[0]?.start ?? o.cover))
+  const to = Math.max(from + 1, Math.min(s.tick, o.leave))
+  const pct = (t) => Math.max(0, Math.min(100, ((t - from) * 100) / (to - from + 1)))
+  const captions = ['示警', '回应']
+  const lines = captions
+    .map((name, track) => {
+      const spans = (o.gaze || []).filter((g) => g.start <= to && g.track === track)
+      const pieces = spans
+        .map((g) => {
+          const text =
+            ['被遮挡或错过', '进入视野', '低头核字'][['cut', 'clear', 'flicker'].indexOf(g.shade)] +
+            ' · ' +
+            ((g.end - g.start + 1) / 30).toFixed(2) +
+            ' 秒'
+          return `<button type="button" class="${g.shade}" data-seek="${g.start}" style="left:${pct(g.start)}%;width:${pct(g.end + 1) - pct(g.start)}%" title="${text}" aria-label="${name} · ${text}"></button>`
+        })
+        .join('')
+      const seen = spans.filter((x) => x.shade === 'clear').reduce((r, x) => r + x.end - x.start + 1, 0)
+      const total = spans.reduce((r, x) => r + x.end - x.start + 1, 0)
+      return `<div>${name}<i>${pieces}<u style="left:${pct(o.cover)}%"></u>${focus ? '<em class="sightNow"></em>' : ''}</i><b>${!total ? '—' : Math.round((100 * seen) / total) + '%'}</b></div>`
+    })
+    .join('')
+  return `<section class="sightStrip" data-in="${from}" data-out="${to}">${lines}<small>${o.gaze?.some((x) => x.shade === 'flicker') ? '金色是低头，灰色是错过' : '亮色是看见的部分，竖线是车头'} · 点色段回看</small></section>`
 }
 function watch(s) {
   const o = short(s),
@@ -247,6 +300,7 @@ function watch(s) {
   }
   if (t === 16) act(s, w, 'lift')
   if (t === cover - 50) act(s, g, 'lift')
+  if (t === cover && g.behavior === 'doubt') act(s, g, 'stand')
   if (!recall(w, 'id')) {
     if (badge || t > 26) turnToward(w, q, 0.17)
     if (
@@ -272,7 +326,13 @@ function watch(s) {
   if (w.signalAt && t >= w.signalAt - 11 && t < w.signalAt + 44) act(s, w, 'answer')
   if (t === w.signalAt) log(s, '黄雀', '两指示警', '请改走钟楼。', 3)
   if (t === w.signalAt + 44 && w.signalAt) act(s, w, 'stand')
-  if (!g.nodAt && see(g, 'signal', sign && looking && open && around(g, w, 0.39), grey[1])) receive(s, g)
+  const inSight = looking && open && around(g, w, 0.39)
+  const backSight = open && around(w, g, 0.4)
+  gesture(s, 0, sign, inSight)
+  gesture(s, 1, reply, backSight)
+  if (!reply && g.behavior === 'doubt' && t < cover - 6 && w.sentAt && t >= w.sentAt + 4 && backSight)
+    gesture(s, 1, true, false, true)
+  if (!g.nodAt && see(g, 'signal', sign && inSight, grey[1])) receive(s, g)
   if (g.nodAt && t >= g.nodAt - 3 && t < g.nodAt + 26) act(s, g, 'answer')
   if (t === g.nodAt + 26 && g.nodAt) act(s, g, 'stand')
   if (t === g.nodAt) log(s, '灰衣人', '点头回示', '他正在回应黄雀。', 2)
@@ -327,13 +387,10 @@ export function streetOpen(s) {
   const { g, w } = short(s),
     screen = screenAt(s)
   if (!visible(s, g, w)) return false
-  if (!screen) return true
+  if (!screen || w.y === g.y) return true
   const x = g.x + ((w.x - g.x) * (screen.y - g.y)) / (w.y - g.y)
-  return (
-    screen.y < Math.max(w.y, g.y) &&
-    screen.y > Math.min(w.y, g.y) &&
-    Math.abs(x - screen.x) > screen.width / 2
-  )
+  if (screen.y >= Math.max(w.y, g.y) || screen.y <= Math.min(w.y, g.y)) return true
+  return Math.abs(x - screen.x) > screen.width / 2
 }
 function departure(s) {
   const o = short(s),
@@ -363,7 +420,7 @@ function departure(s) {
     act(s, g, 'glance')
     act(s, w, 'glance')
   }
-  if (r >= -9) {
+  if (r >= -9 && r < 82) {
     turnToward(w, g, 0.2)
     turnToward(g, f.behavior === 'file' && p.north === 'verify' ? f : w, 0.22)
   }
@@ -407,6 +464,8 @@ function departure(s) {
       receive(s, g, true)
     if (g.secondNod && t === g.secondNod - 3) act(s, g, 'answer', true)
     if (see(w, 'twice', reply && open && around(w, g, 0.44), profile(s).yellow[3])) sendBack(s, w, true)
+    if (t === w.again + 44) act(s, w, 'stand')
+    if (t === g.secondNod + 26) act(s, g, 'stand')
     // Direction comes from the observed displacement, not g.intention.
     if (
       !w.again &&
@@ -425,7 +484,11 @@ function departure(s) {
       o.initialRead && !o.reported && !o.counter && w.intention === 'bridge' && g.intention === 'clock'
     o.changed = o.first[0] !== g.intention || o.first[1] !== w.intention
     o.pair = g.intention + '-' + w.intention
+    act(s, g, g.intention === 'clock' ? 'fold' : 'give', true)
+    act(s, w, w.intention === 'bridge' ? 'doubt' : 'fold', true)
     o.secondEvents = o.history.length
+  }
+  if (r === 100) {
     stop(s, 2, '两人已经选路。查到盖章校样和存根，核对是谁先签了字。')
   }
 }
@@ -453,6 +516,15 @@ function begin(s) {
     walkTo(w, destinations[w.intention])
     walkTo(m, p.tail === 'bridge' ? point(1250, 732) : point(872, 612))
     walkTo(q, point(408, 760))
+    if (s.hard)
+      for (const a of [g, w])
+        log(
+          s,
+          a === g ? '灰衣人' : '黄雀',
+          '走向' + destinations[a.intention].name,
+          a.reason,
+          a === g ? 2 : 3,
+        )
     o.landing = {}
     o.pathStarted = s.tick
     log(
@@ -705,7 +777,9 @@ function board(s) {
           { agent: 2 },
         ),
       ],
-      cue: '看清回望后再选。错过的物证可以请编辑部协助调卷。',
+      cue: s.hard
+        ? '夹起校样的人要离开报馆，摸帽檐的人准备上桥。对照两人的动作。'
+        : '看清回望后再选。错过的物证可以请编辑部协助调卷。',
       action: '分头出发',
     }
   return {
@@ -717,8 +791,10 @@ function board(s) {
         'answer',
         '先后',
         Object.entries(answers)
-          .filter(([k]) =>
-            ['both', 'one', answerKey(s), 'miss', o.counter ? 'false' : 'none'].includes(k),
+          .filter(
+            ([k]) =>
+              s.hard ||
+              ['both', 'one', 'miss', o.plan.fox === 'ink' && o.w.sentAt ? 'false' : 'none'].includes(k),
           )
           .map(([v, t]) => [v, t]),
       ),
@@ -754,8 +830,35 @@ export const oriole = {
     '联合声明刚刚更正，晚报又收到一份旧稿。北边的灰衣人捧着校样，南边的黄雀在看报。两人约好，见两指就从报馆改去钟楼，点头作答。',
   brief:
     '亮证让黄雀示警。若他没看清回应，就会离开原地，去天桥复核。让两人分赴钟楼和天桥，取到校样与存根。',
+  leadIn(s) {
+    return s.ops.context?.summit?.margin
+      ? '上午拼过的两道纸边，把你带到了七路车站。灰衣人捧着校样，黄雀读报。两人约好，见两指就从报馆改去钟楼，点头作答。'
+      : this.intro
+  },
+  imprint(s) {
+    const o = s.ops
+    return {
+      badge: o.plan.badge,
+      fox: o.plan.fox,
+      seen: o.initialRead,
+      nod: o.reported,
+      counter: o.counter,
+      again: !!o.w.again,
+      first: o.first,
+      pair: o.pair,
+      stamp: o.plate,
+      split: o.split,
+    }
+  },
   voice: ['白狐', '他看报时从不翻页。以前，他教我用报纸遮住相机。'],
   challenge: '隔街错认',
+  panel(s) {
+    if (s.ops.phase === 1 && !s.ops.live) return sightStrip(s)
+    if (s.hard && s.ops.phase === 2 && !s.ops.live)
+      return `<div class="foDocs"><article class="foFact"><b>灰衣人</b><p>${s.ops.g.physical || '正要动身。'}</p></article><article class="foFact"><b>黄雀</b><p>${s.ops.w.physical || '正要动身。'}</p></article></div>`
+    return ''
+  },
+  playback: (s) => sightStrip(s, true),
   stages: phases,
   create,
   begin,
@@ -773,7 +876,7 @@ export const oriole = {
     ],
     [
       '复望有代价',
-      '展板挡住第二次观察。让开时，黄雀能从去向补证。补示要双方对视。白狐出示校验章可能让灰衣人折返。',
+      '回看里点亮色或灰色条，分清对方究竟看清了几成。展板挡住第二次观察。让开时，黄雀能从去向补证。补示要双方对视。白狐出示校验章可能让灰衣人折返。',
     ],
     [
       '两名观察员',

@@ -1,5 +1,6 @@
 import { bothReceipts, mastery, challenges } from './connections.js'
 import { episode, episodes, files } from './episodes.js'
+import { imprint } from './lineage.js'
 import { fieldTape } from './field.js'
 import { icon } from './icons.js'
 import { points } from './level.js'
@@ -85,7 +86,7 @@ function routeTable(mode, data, activeKey) {
   )
     .map((x) => '<th>' + x + '</th>')
     .join('')}</tr></thead><tbody>${cells}</tbody></table>
-  <div class="challengeRecord"><b>${badge ? icon('check', 15) : icon('diamond', 15)} ${challenges[mode]}</b><span>${badge ? '最佳　' + badge.rank + ' · ' + badge.score + ' 分　' + badge.time : '尚未达成'}</span></div>
+  <div class="challengeRecord"><b>${badge ? icon('check', 15) : icon('diamond', 15)} ${files[mode]?.challenge || challenges[mode]}</b><span>${badge ? '最佳　' + badge.rank + ' · ' + badge.score + ' 分　' + badge.time : '尚未达成'}</span></div>
   <p>${hint}</p></details>`
 }
 
@@ -137,6 +138,7 @@ export function record(s, old, summary, time) {
   // Rolling out the oldest case file must never erase a challenge record.
   const challenge = badge[1] && improved(result, old.challenge) ? result : old.challenge
   const saved = {
+    imprint: imprint(s, episode(s)),
     story,
     route,
     key,
@@ -228,7 +230,7 @@ export function readArchive(completed, active = 0) {
   html += `<div class="entries">${Object.entries(selected.evidence)
     .map(
       ([k, text]) =>
-        `<article><b>${icon('info', 15)} ${selected.labels?.[k] || points[k]?.label || { exchange: '交接', identify: '指认', trail: '回执', steer: '改道', feint: '收手', film: '主摄' }[k] || '记录'}</b>${text}</article>`,
+        `<article><b>${icon('info', 15)} ${selected.labels?.[k] || points[k]?.label || { margin: '夹层纸边', exchange: '交接', identify: '指认', trail: '回执', steer: '改道', feint: '收手', film: '主摄' }[k] || '记录'}</b>${text}</article>`,
     )
     .join('')}</div>`
   return html

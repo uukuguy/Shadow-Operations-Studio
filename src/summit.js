@@ -684,6 +684,12 @@ export function route(s) {
   if (h.proof) return 'watch'
   return 'guard'
 }
+export function keepMargin(s) {
+  if (!s.hall?.identified || s.end || s.hall.margin) return false
+  s.hall.margin = s.found.margin = true
+  news(s, '红夹夹层与复写联对上了。七路电车，17:40。', 'proof')
+  return true
+}
 export function hallStory(s) {
   const h = s.hall
   return (
@@ -696,7 +702,11 @@ export function hallStory(s) {
       feint: '打草惊蛇 · 红页变成了问路的蓝色手册。那只伸出去又缩回的手，留在了现场记录里。',
       steer: '请君入镜 · 送稿人临时换了会面地点，恰巧把纸页递到小队的视线里。双方当场澄清译文差异。',
       watch: '守株待兔 · 纸页越过两只手的瞬间被记录。核验组确认替换页未经双方认可。',
-    }[s.exit || route(s)] + (h.identified ? '白狐确认了接应者是' + personas[h.who].name + '。' : '')
+    }[s.exit || route(s)] +
+    (h.identified ? '白狐确认了接应者是' + personas[h.who].name + '。' : '') +
+    (h.margin
+      ? '\n离开会场前，她把带着晚报排字章的纸边放进口袋。「七路车，下午五点四十。老师，你又在等谁？」'
+      : '\n走到门口，白狐听见远处的电车铃。「我得去趟报馆。」')
   )
 }
 export function hallReport(s, rewinds) {

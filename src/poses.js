@@ -49,18 +49,5 @@ export function poseFor(a, s, agent) {
   if (job?.key && !job.path.length && (points[job.key].relay || points[job.key].paired)) return 81
   return 42 + cycle(t + a.id * 1.26, 1.75, 6)
 }
-export const facingIndex = (angle) => ((Math.round((angle * 4) / Math.PI) % 8) + 8) % 8
-export function spriteFrame(role, pose, face) {
-  const action = pose >= 30
-  const cols = action ? 24 : 16
-  const frame = (pose - (action ? 30 : 0)) * 8 + facingIndex(face)
-  const sw = action ? 126 : 144,
-    sh = action ? 161 : 184
-  return {
-    index: (action ? 19 : 8) + role,
-    sx: (frame % cols) * sw,
-    sy: Math.floor(frame / cols) * sh,
-    sw,
-    sh,
-  }
-}
+import { facingIndex, spriteFrame } from './cast.js'
+export { facingIndex, spriteFrame }

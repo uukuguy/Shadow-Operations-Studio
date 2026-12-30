@@ -36,9 +36,8 @@ export const frontHandoff = (s) =>
   !!s.found.cabin &&
   bothReceipts(s)
 export const afterHours = (s) => s.proofSource === 'bulletin' || !!s.flex || !!s.found.relayCase
-import { episode, episodes } from './episodes.js'
+import { episode } from './episodes.js'
 export const challenges = {
-  ...Object.fromEntries(episodes.map((m) => [m.key, m.challenge])),
   city: '独奏取证',
   rail: '流动接力',
   tide: '两岸同潮',

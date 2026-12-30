@@ -1,7 +1,7 @@
 // Rendering primitives shared by the field and its contact sheets.
-import { facingIndex, spriteFrame } from './poses.js'
+import { facingIndex, spriteFrame } from './cast.js'
 import { angle, axis, clip, dist, mix } from './field.js'
-import { operatives } from './level.js'
+import { operatives } from './cast.js'
 
 export const W = 1586,
   H = 992,

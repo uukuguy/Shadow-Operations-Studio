@@ -14,7 +14,8 @@ import {
 } from './atrium.js'
 import { assess, strength } from './mind.js'
 import { hallCharacter } from './gallery.js'
-import { observer } from './summit.js'
+import { compareCard, tornEdge } from './margins.js'
+import { observer, stepProgress } from './summit.js'
 
 const $ = (id) => document.getElementById(id)
 const short = (i) => halls[i]?.short
@@ -171,7 +172,7 @@ export function pressBoard(s, ui, dialog, act) {
  <div class="profileStrip">${face(0)}<div><b>送稿人　·　${p.name}　/　${hallPhases[h.phase]}</b><p>${p.memo} ${reason}</p></div></div>
  <div class="hallReasons"><div><div class="hallValues">${grades(h, s.tick)}</div><small>得分越高越倾向前往。已在路上时，小幅变化不足以让他改道。</small></div>
  <div class="traces">${traces(m, s.tick)}<small>他只记得最后看见的位置。</small></div></div>
- ${decisions(h.history)}
+ ${compareCard(s)}${decisions(h.history)}
  <div class="fileStrip"><b>${icon('photo', 15)} 主摄取景</b><span>${s.found.pressCam ? (s.tick < h.camReady ? '对焦中' : '已架设，切换需 1.4 秒') : '可预选位置，由墨子架设'}</span></div>
  <div class="lensOpts">${halls.map((p, i) => `<button data-do="cam${i}" class="${i === h.cam ? 'live' : ''}" ${!ongoing(h) ? 'disabled' : ''}>${i === h.cam ? icon('focus', 14) : ''}${p.name}</button>`).join('')}</div>
  <div class="lensOpts uses">${actives}</div>
@@ -302,6 +303,28 @@ function playRoll(s, images, proof) {
     c.fillRect(x - 110, y - 100, 220, 144)
     hallCharacter(c, { x: x - 25, y, plate: 0, face: 0 }, at, 1.32, images)
     hallCharacter(c, { x: x + 25, y, plate: h.who + 1, face: Math.PI }, at, 1.32, images)
+    // Show the cuts between observed frames. Never synthesize the
+    // transfer, its aftermath or a moment hidden behind scenery.
+    const action =
+      phase === 'offer'
+        ? stepProgress(at) < 0.32
+          ? '开夹'
+          : stepProgress(at) < 0.75
+            ? '递页'
+            : '伸手接纸'
+        : phase === 'recoil'
+          ? '收回'
+          : phase === 'map'
+            ? '换上手册'
+            : '纸页易手'
+    const gap = index && tick - roll[index - 1][0] > 2 ? ' · 缺 ' + n(tick - roll[index - 1][0] - 2) : ''
+    c.setTransform(1, 0, 0, 1, 0, 0)
+    c.font = '600 21px system-ui'
+    c.fillStyle = '#061622df'
+    c.fillRect(13, 14, Math.ceil(c.measureText(action + gap).width) + 26, 37)
+    c.fillStyle = gap ? '#ffbf78' : '#83e6d5'
+    c.fillText(action + gap, 26, 40)
+    slider.setAttribute('aria-valuetext', n(tick) + ' ' + action + gap)
     slider.value = index
     set($('filmAt'), n(tick))
   }
@@ -318,6 +341,7 @@ function playRoll(s, images, proof) {
     start = null
   }
   slider.oninput = () => seek(Number(slider.value))
+  for (const b of document.querySelectorAll('#panel [data-cut]')) b.onclick = () => seek(+b.dataset.cut)
   $('filmPrev').onclick = () => seek(index - 1)
   $('filmNext').onclick = () => seek(index + 1)
   $('filmSpeed').onclick = () => {
@@ -376,8 +400,20 @@ export function identifyPanel(s, images, dialog, act, index = null, returnTo = n
       : h.drop != null
         ? '没能看清纸页。请让白狐去' + copies[h.drop].name + '查验回执。'
         : '观察红夹送稿人。在交接地点附近停下，或由墨子架设主摄。取得物证后可指认。'
+  const cuts = (proof?.roll || []).flatMap(([t, from, k], i, r) => {
+    if (!i || r[i - 1][2] !== k)
+      return [[i, { offer: '递出', release: '交接', recoil: '收手', map: '换册' }[k]]]
+    if (t - r[i - 1][0] > 2) return [[i, '缺帧后']]
+    if (k === 'offer' && t - from >= (s.hard ? 53 : 75) && r[i - 1][0] - from < (s.hard ? 53 : 75))
+      return [[i, '半途']]
+    return []
+  })
+  const shotList =
+    cuts.length < 2
+      ? ''
+      : `<div class="cutList">${cuts.map(([i, label]) => `<button data-cut="${i}">${label}</button>`).join('')}</div>`
   const image = proof?.roll?.length
-    ? `<div class="roll"><canvas id="filmView" width="624" height="336" aria-label="目击片段回放"></canvas><div><button id="filmToggle">暂停</button><button id="filmPrev" aria-label="前一帧">‹</button><input id="frameSlider" type="range" aria-label="查看目击片段" value="0" min="0" max="${proof.roll.length - 1}"><button id="filmNext" aria-label="后一帧">›</button><button id="filmSpeed" aria-label="切换回放速度">1×</button><time id="filmAt"></time></div></div>`
+    ? `<div class="roll"><canvas id="filmView" width="624" height="336" aria-label="目击片段回放"></canvas><div><button id="filmToggle">暂停</button><button id="filmPrev" aria-label="前一帧">‹</button><input id="frameSlider" type="range" aria-label="查看目击片段" value="0" min="0" max="${proof.roll.length - 1}"><button id="filmNext" aria-label="后一帧">›</button><button id="filmSpeed" aria-label="切换回放速度">1×</button><time id="filmAt"></time></div>${shotList}</div>`
     : proof
       ? `<div class="receiptCopy"><b>JOINT PRESS　/　译单 ` +
         String(s.edition + 1).padStart(2, '0') +
@@ -398,9 +434,10 @@ export function identifyPanel(s, images, dialog, act, index = null, returnTo = n
       h.identified ? '接应者 · ' + personas[h.who].name : '指认接应者',
       `${tabs}<div id="contactReview"><div class="proofPart">${image}<p>${cue}</p></div><div class="guestList">${all}</div></div>
  <small class="pressAside">${h.identified ? '身份已记录。由青龙签发正本即可结案。' : open ? '点击肖像指认。选错扣 75 分，需要回到现场等待 5 秒。' : s.tick < h.lock ? '随身物品不符。请返回现场，' + Math.ceil((h.lock - s.tick) / 30) + ' 秒后再试。' : '目击片段仅记录视野内的动作。'}</small>
- <div class="pressActions"><button data-do="board">现场研判</button><button class="${open ? '' : 'primary'}" data-do="close">返回现场</button></div>`,
+ <div class="pressActions"><button data-do="board">现场研判</button>${h.identified ? '<button data-do="edge">' + (h.margin ? '已合缝' : '比对纸边') + '</button>' : ''}<button class="${open ? '' : 'primary'}" data-do="close">返回现场</button></div>`,
       {
         board: () => act('board'),
+        edge: () => tornEdge(s, dialog, act, () => switchShot(index)),
         ...recordActions,
         ...Object.fromEntries(personas.map((_, i) => ['guest' + i, () => act('guest' + i)])),
       },
@@ -415,8 +452,13 @@ export function afterIdentity(s, dialog, act) {
     '已确认 · ' + personas[h.who].name,
     `<div class="profileStrip big">${face(h.who + 1)}<div><b>${personas[h.who].job} · ${personas[h.who].prop}</b><p>${evidence(h)}</p></div></div>
  <p>${copyReady(s) ? '两版声明都已核实，青龙可以签发正本。' : '继续核对两版声明，再交由青龙签发正本。'}${h.traced ? '白狐已查验回执，替换页被退回。' : h.phase === 'release' ? '如果想继续追查，等接稿人离开，再去译审席查验回执。' : can ? '也可让白狐去译审席，追查这份译单。' : ''}</p>
- <div class="pressActions"><button data-do="continue">继续观察</button>${can ? '<button data-do="trace">追查译单</button>' : ''}${copyReady(s) ? '<button data-do="approve" class="primary">青龙签发　→</button>' : ''}</div>`,
-    { continue: () => act('continue'), trace: () => act('trace'), approve: () => act('sign') },
+ <div class="pressActions"><button data-do="continue">继续观察</button><button data-do="edge">${h.margin ? '✓ 已合缝' : '比对纸边'}</button>${can ? '<button data-do="trace">追查译单</button>' : ''}${copyReady(s) ? '<button data-do="approve" class="primary">青龙签发　→</button>' : ''}</div>`,
+    {
+      edge: () => tornEdge(s, dialog, act, () => afterIdentity(s, dialog, act)),
+      continue: () => act('continue'),
+      trace: () => act('trace'),
+      approve: () => act('sign'),
+    },
   )
 }
 export function guidedChoice(s, dialog, act) {

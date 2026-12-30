@@ -1,7 +1,8 @@
+import { foundry } from './foundry.js'
 import { oriole } from './oriole.js'
 // A single index drives mission select, save migration, the archive, and
 // the sequential campaign link. A fresh file can enter any operation.
-export const episodes = [oriole]
+export const episodes = [oriole, foundry]
 episodes.forEach((m, i) => {
   m.next = episodes[i + 1]
 })

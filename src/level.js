@@ -7,38 +7,8 @@ import { CAR, coach, railPatrols } from './rail.js'
 // pavement height. Extra silhouettes are used for the optional cutaway layer.
 export const W = 1586,
   H = 992
-export const operatives = [
-  {
-    name: '青龙',
-    role: '指挥官',
-    color: '#54f4dc',
-    skill: '静默行军',
-    icon: 'stealth',
-    duration: 6,
-    cd: 21,
-    info: '全队压低身形 6 秒，暴露速度降至 20%，移速略降。',
-  },
-  {
-    name: '白狐',
-    role: '情报员',
-    color: '#ffa9cf',
-    skill: '身份伪装',
-    icon: 'mask',
-    duration: 9,
-    cd: 25,
-    info: '混入人群 9 秒。除贴近巡逻员外，白狐不会被发现。',
-  },
-  {
-    name: '墨子',
-    role: '工程师',
-    color: '#ffba67',
-    skill: '声波诱饵',
-    icon: 'signal',
-    duration: 8,
-    cd: 17,
-    info: '指定地面投放诱饵，附近 260 范围内的巡逻员会离岗查看 8 秒，随后折返。',
-  },
-]
+import { operatives } from './cast.js'
+export { operatives }
 export const steps = [
   {
     name: '接应线人',

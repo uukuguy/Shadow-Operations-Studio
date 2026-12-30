@@ -1,3 +1,5 @@
+import { historyFor, numberReport } from './lineage.js'
+import { initialField } from './field.js'
 import {
   decisions,
   hallIntro,
@@ -11,7 +13,7 @@ import {
 } from './press.js'
 import { hallSkills, halls, hallPhases, hallLeft, sessionAt, ongoing } from './atrium.js'
 import { subject } from './gallery.js'
-import { nameGuest, recordCamera } from './summit.js'
+import { keepMargin, nameGuest, recordCamera } from './summit.js'
 import { stepWithCues, idle, ticks, canFinishAlone } from './tempo.js'
 import { advancePanel } from './advance.js'
 import { artwork } from './artwork.js'
@@ -1565,6 +1567,13 @@ function hallControl(k) {
     }
     return hallControl('board')
   }
+  if (k === 'margin') {
+    if (keepMargin(s)) {
+      handleEvents()
+      saveResume()
+    }
+    return
+  }
   if (k.startsWith('guest')) {
     const hit = nameGuest(s, Number(k.slice(-1)))
     handleEvents()
@@ -1846,7 +1855,14 @@ function restart(hard = s.hard, mode = s.mode) {
   const edition = store.read('records')?.[mode + (hard ? 'X' : '')]?.clears || 0
   if (files[mode]) {
     closeDialog()
-    return field.activate(initial(hard, mode, edition % 12))
+    return field.activate(
+      initialField(
+        files[mode],
+        hard,
+        edition % 12,
+        historyFor(store.read('records'), files[mode].number),
+      ),
+    )
   }
   if (field?.active) field.dismiss()
   restore(initial(hard, mode, edition % 12))
@@ -2064,7 +2080,9 @@ function finish(id) {
   const key = s.mode + (s.hard ? 'X' : '')
   const records = store.read('records') || {}
   const old = records[key] || {}
-  records[key] = record(s, old, r, clock(time()))
+  const entry = record(s, old, r, clock(time()))
+  numberReport(records, entry)
+  records[key] = entry
   const { story, best } = records[key]
   store.write('records', records)
   store.write('resume', null)

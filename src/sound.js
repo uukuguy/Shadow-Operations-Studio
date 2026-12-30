@@ -28,7 +28,7 @@ export class Sound {
     const pair =
       mode === 'oriole'
         ? this.oriole
-        : mode === 'summit'
+        : mode === 'summit' || mode === 'foundry'
           ? this.summit
           : mode === 'tide'
             ? this.coast
@@ -90,6 +90,13 @@ export class Sound {
       if (a.stepAt === s.tick) sounds.emit(ctx, 'stone', 0.089 * gain, pan, 0.89 + a.id * 0.066)
       if (a.since === s.tick && ['fold', 'give', 'file', 'answer', 'badge'].includes(a.behavior))
         sounds.emit(ctx, 'paper', gain * 0.18, pan, 0.96 + a.id * 0.047)
+    }
+    if (s.mode === 'foundry' && o.live && o.trial && [1, 2].includes(o.phase)) {
+      const k = s.tick - o.from
+      const side = o.trial.type ? 0.62 : -0.62
+      if ([4, 24, 67, 86].includes(k)) sounds.emit(ctx, 'lever', gain * 0.17, side, k < 40 ? 0.86 : 1.04)
+      if (k === 47 || k === 51) sounds.emit(ctx, 'stamp', gain * 0.31, side, k === 47 ? 0.73 : 0.86)
+      if (k === 78) sounds.emit(ctx, 'paper', gain * 0.19, side)
     }
     const ev = o.history.at(-1)
     if (ev?.t === s.tick && ev.text === '新物证') sounds.emit(ctx, 'shutter', gain * 0.19, 0.2)
