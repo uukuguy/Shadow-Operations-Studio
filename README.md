@@ -2,11 +2,13 @@
 
 **Shadow Operations Studio　｜　第一季「回声之前」　｜　V9.0.0　｜　即时战术与回合解谜　｜　中文**
 
-**[下载第一季完整版 ZIP · 全 12 关](https://github.com/uukuguy/Shadow-Operations-Studio/archive/refs/tags/play-v9.0.0.zip)**　｜　[查看最新发行版](https://github.com/uukuguy/Shadow-Operations-Studio/releases/latest)
+**[下载第一季完整版 ZIP · 全 12 关，约 60 MB](https://github.com/uukuguy/Shadow-Operations-Studio/archive/refs/tags/play-v9.0.0.zip)**　｜　[查看最新发行版](https://github.com/uukuguy/Shadow-Operations-Studio/releases/latest)
 
 解压后，在电脑上用 Chrome 或 Edge 打开 `Shadow-Operations-Studio.html`。美术、动作、配乐与音效都在这个文件里，断网也能玩。发行页下方的 **Source code (zip)** 与上方直达链接是同一份游戏。要查看开发源码，请选仓库的 `main` 分支。
 
-**[图文操作手册](docs/guide.md)**　·　[从电车街开始看两人的判断](docs/guide.md#黄雀在后)　·　[直接学习季终规则](docs/guide.md#回声之前)
+**[在线图文手册](docs/guide.md)**　·　[下载实机演示和离线手册 ZIP · 约 54 MB](https://github.com/uukuguy/Shadow-Operations-Studio/archive/refs/tags/extras-v9.0.0.zip)
+
+想先看效果，可以单独下载演示包。里面的 MP4 按关分章，带可关闭的中文字幕。跳到 **00:37** 看《黄雀在后》的手势，**01:04** 看剧院合演，**01:29** 看季终如何换到主编的视角。随附的离线手册可以搜索和放大 32 张实机截图。
 
 峰会前夜，网上流传出一段中美代表闭门会谈的录音。声学教授林闻川发现其中少了半句话，主动请求国安小组协助核验。你要同时指挥青龙、白狐和墨子，在海港市找回原声，在午夜列车上完成双签。天亮后，一张被裁剪过的科考船照片把小队引向海边。上午的联合发布会快开场了，一名手持红色文件夹的送稿人出现在会场。
 
