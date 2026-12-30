@@ -8360,3 +8360,47 @@ dialog:has(#handbook) {
 #fieldOps[data-mode='letters'] .foOpts button {
   padding-inline: 4px;
 }
+.tile.beacon .art,
+.foIntroArt.beacon,
+.frame-16 i {
+  background:
+    linear-gradient(0deg, #07172275, transparent),
+    url(assets/cove.webp) center top / cover no-repeat;
+}
+.bayStrip {
+  display: flex;
+  gap: 4px;
+  margin: 15px 0 2px;
+}
+.bayStrip span {
+  background: #162f41;
+  border-bottom: 2px solid #355667;
+  color: #a8c6d2;
+  flex: 1;
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.6;
+  padding: 6px 0;
+}
+.bayStrip span b {
+  display: block;
+  color: #f0fbff;
+  font-size: 16px;
+}
+.bayStrip span:first-child {
+  background: #16434a;
+  border-color: var(--a);
+  color: var(--a);
+}
+#fieldOps[data-mode='beacon'] .foOpts button {
+  padding-inline: 2px;
+}
+@media (max-width: 600px) {
+  .bayStrip span {
+    font-size: 11px;
+    padding-block: 2px;
+  }
+  .bayStrip span b {
+    font-size: 14px;
+  }
+}

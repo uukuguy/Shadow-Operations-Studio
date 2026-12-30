@@ -104,7 +104,7 @@ export function setupBase({
         ['prefs', '游戏设置', 'settings'],
       ]
       if (saved) links.unshift(['resume', '继续行动', 'play'])
-      html = `<div class="baseNav">${intro}<nav aria-label="主菜单">${links.map(([k, title, g], i) => `<button data-cmd="${k}" id="home-${k}" class="${i ? '' : 'lead'}">${icon(g, 19)}<b>${title}</b>${k === 'choose' ? '<small class="newFile">10 第三个我</small>' : k === 'resume' ? '<small>' + missionName(saved.s) + '</small>' : ''}<span>›</span></button>`).join('')}</nav></div>`
+      html = `<div class="baseNav">${intro}<nav aria-label="主菜单">${links.map(([k, title, g], i) => `<button data-cmd="${k}" id="home-${k}" class="${i ? '' : 'lead'}">${icon(g, 19)}<b>${title}</b>${k === 'choose' ? '<small class="newFile">11 灯灭以后</small>' : k === 'resume' ? '<small>' + missionName(saved.s) + '</small>' : ''}<span>›</span></button>`).join('')}</nav></div>`
     } else if (page === 'choose' || page === 'challenge') {
       const hard = page === 'challenge'
       html = sub(

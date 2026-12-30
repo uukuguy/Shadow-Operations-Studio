@@ -17,6 +17,7 @@ export class Sound {
     this.street = [this.music, this.rain]
     this.rail = [loop('assets/score.mp3'), loop('assets/train.mp3')]
     this.coast = [loop('assets/first-light.mp3'), loop('assets/quay.mp3')]
+    this.beacon = [loop('assets/swell.mp3'), this.coast[1]]
     this.oriole = [loop('assets/other-side.mp3'), loop('assets/dusk.mp3')]
     this.aperture = [loop('assets/hat.mp3'), this.oriole[1]]
     this.tram = new Audio()
@@ -28,19 +29,21 @@ export class Sound {
   }
   scene(mode) {
     const pair =
-      mode === 'rehearsal'
-        ? this.rehearsal
-        : mode === 'aperture'
-          ? this.aperture
-          : mode === 'oriole' || mode === 'letters'
-            ? this.oriole
-            : mode === 'summit' || mode === 'foundry'
-              ? this.summit
-              : mode === 'tide' || mode === 'ferry'
-                ? this.coast
-                : mode === 'rail'
-                  ? this.rail
-                  : this.street
+      mode === 'beacon'
+        ? this.beacon
+        : mode === 'rehearsal'
+          ? this.rehearsal
+          : mode === 'aperture'
+            ? this.aperture
+            : mode === 'oriole' || mode === 'letters'
+              ? this.oriole
+              : mode === 'summit' || mode === 'foundry'
+                ? this.summit
+                : mode === 'tide' || mode === 'ferry'
+                  ? this.coast
+                  : mode === 'rail'
+                    ? this.rail
+                    : this.street
     if (pair[0] === this.music) return
     this.tram.pause()
     this.music.pause()
@@ -116,6 +119,18 @@ export class Sound {
     }
     if (o.current?.ready != null && s.mode === 'rehearsal' && s.tick - o.current.ready === 2)
       sounds.emit(ctx, 'catch', 0.14 * gain, 0, 0.95)
+    if (s.mode === 'beacon' && o.phase < 3 && o.trip) {
+      const t = s.tick - o.from
+      const { dir, tow, bits } = o.trip
+      if (t === 17 && tow !== -1) sounds.emit(ctx, 'lever', gain * 0.14, tow === 0 ? -0.51 : 0.51, 0.77)
+      if (t === 7 || t === 13 || t === 68)
+        for (const i of [0, 1])
+          if (!dir[i] || t === 68)
+            sounds.emit(ctx, 'catch', gain * 0.073, i === 0 ? -0.51 : 0.51, 0.61 + t * 0.003)
+      if (t === 89 && bits)
+        for (const sign of [-1, 1])
+          sounds.emit(ctx, 'shutter', gain * 0.18, sign * 0.59, 1.01 + sign * 0.056)
+    }
     if (s.mode === 'ferry' && o.run) {
       if (o.run.at === s.tick) sounds.emit(ctx, 'lever', 0.13 * gain, 0, 0.81)
       if (o.run.land === s.tick) sounds.emit(ctx, 'wood', 0.17 * gain, 0, 0.84)

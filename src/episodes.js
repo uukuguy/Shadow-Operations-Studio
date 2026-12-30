@@ -1,3 +1,4 @@
+import { beacon } from './beacon.js'
 import { letters } from './letters.js'
 import { rehearsal } from './rehearsal.js'
 import { ferry } from './ferry.js'
@@ -6,7 +7,7 @@ import { foundry } from './foundry.js'
 import { oriole } from './oriole.js'
 // A single index drives mission select, save migration, the archive, and
 // the sequential campaign link. A fresh file can enter any operation.
-export const episodes = [oriole, foundry, aperture, ferry, rehearsal, letters]
+export const episodes = [oriole, foundry, aperture, ferry, rehearsal, letters, beacon]
 episodes.forEach((m, i) => {
   m.next = episodes[i + 1]
 })

@@ -132,11 +132,51 @@ try {
   await choose('sign', '师徒同签')
   await stop(3)
   await perfect()
+  await dlg('next')
+  await deploy('beacon')
+  await checkSize()
+  await shot('seaboard')
+  const currents = hard
+    ? [
+        [0, 2, 1],
+        [0, 1, 1],
+        [1, 0, 1],
+        [2, 0, 1],
+        [1, 0, 3],
+      ]
+    : [
+        [0, 2, 1],
+        [2, 1, 1],
+        [1, 0, 1],
+        [2, 0, 3],
+      ]
+  for (const [n, [west, east, phase]] of currents.entries()) {
+    await pick('west', west)
+    await pick('east', east)
+    if (n === 0) {
+      await op('plan')
+      await p.clock.fastForward(1239)
+      await press('#fieldDialog .primary[data-op="close"]')
+      await idle()
+    }
+    if (n === currents.length - 1) await shot('double')
+    await stop(phase)
+    if (n === 0) await resume()
+  }
+  await pick('face0', 1)
+  await pick('film', 1)
+  await checkSize()
+  await shot('negative')
+  await stop(4)
+  await shot('two-exposures')
+  await choose('sign', '沈澜交日志')
+  await stop(4)
+  await perfect()
   await dlg('home')
   await press('#home-archive')
   const logs = p.locator('#archiveList option')
   const names = await logs.allTextContents()
-  for (const key of ['第三个我']) {
+  for (const key of ['第三个我', '灯灭以后']) {
     const index = names.findIndex((x) => x.includes(key))
     assert.ok(index >= 0)
     await p.selectOption('#archiveList', { index })
@@ -149,7 +189,7 @@ try {
   assert.deepEqual(errors, [])
   assert.equal(requests.length, 1)
   console.log(
-    'Offline max scores across 10, contacts, saved orders, archive replay, phone and desktop pause checks',
+    'Offline max scores across 10–11, contacts, saved orders, archive replay, phone and desktop pause checks',
     viewport,
     hard,
   )

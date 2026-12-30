@@ -578,7 +578,7 @@ export const letters = {
     label: '先交给',
     rows: { 晚报: '晚报', 美方: '美方', 听证: '听证' },
     cols: { single: '只签段砚', joint: '师徒同签' },
-    hint: '第一封信先交给谁？最后一份辞呈上，谁来签字？',
+    hint: '第一封信先交给谁？那份更正上，谁来签字？',
   },
   imprint: (s) => ({
     joint: s.exit === 'joint',
