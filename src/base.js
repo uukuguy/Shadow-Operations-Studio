@@ -89,7 +89,7 @@ export function setupBase({
   function render() {
     const saved = store.read('resume') || store.read('auto') || store.read('manual')
     const completed = store.read('records') || {}
-    root.querySelector('.baseFoot span').textContent = store.temporary ? '临时存档 · 仅本页' : 'V 8.0.0'
+    root.querySelector('.baseFoot span').textContent = store.temporary ? '临时存档 · 仅本页' : 'V 8.1.0'
     root.dataset.page = page
     $('musicbtn').innerHTML = icon(prefs.sound ? 'audio' : 'muted')
     let html = ''
@@ -104,13 +104,13 @@ export function setupBase({
         ['prefs', '游戏设置', 'settings'],
       ]
       if (saved) links.unshift(['resume', '继续行动', 'play'])
-      html = `<div class="baseNav">${intro}<nav aria-label="主菜单">${links.map(([k, title, g], i) => `<button data-cmd="${k}" id="home-${k}" class="${i ? '' : 'lead'}">${icon(g, 19)}<b>${title}</b>${k === 'choose' ? '<small class="newFile">09 无名席位</small>' : k === 'resume' ? '<small>' + missionName(saved.s) + '</small>' : ''}<span>›</span></button>`).join('')}</nav></div>`
+      html = `<div class="baseNav">${intro}<nav aria-label="主菜单">${links.map(([k, title, g], i) => `<button data-cmd="${k}" id="home-${k}" class="${i ? '' : 'lead'}">${icon(g, 19)}<b>${title}</b>${k === 'choose' ? '<small class="newFile">10 第三个我</small>' : k === 'resume' ? '<small>' + missionName(saved.s) + '</small>' : ''}<span>›</span></button>`).join('')}</nav></div>`
     } else if (page === 'choose' || page === 'challenge') {
       const hard = page === 'challenge'
       html = sub(
         hard ? '挑战模式' : '任务选择',
         hard ? 'EXPERT MODE' : 'MISSION SELECT',
-        `<div class="missionTiles">${missions.map(([key, no, title, loc, desc]) => `<button data-cmd="${key}" id="start-${key}" class="tile ${key}"><div class="art"><span>MISSION　${no}</span></div><div class="copy"><small>${loc}</small><h3>${title}</h3><p>${desc}</p><div><b>${hard ? '挑战专家' : '进入行动'}　→</b><small>${completed[key + (hard ? 'X' : '')]?.best ? '路线 ' + progress(key, completed[key + (hard ? 'X' : '')]) + '　最佳 ' + completed[key + (hard ? 'X' : '')].best : '未完成'}</small></div></div></button>`).join('')}</div><div class="legacy">${hard ? '巡逻更快，暴露更容易。列车限时 3 分 30 秒，海事馆限时 2 分 35 秒，转桥调度次数减半。第四关 66 秒，送稿人看得更远、记得更久。第五关要凭动作推断去向，第六关独立判断双色印纹。天桥的相机扫得更广，夜渡限移一站，剧院增加第五拍。' : '<button data-cmd="classic" id="start-classic">首版回顾　/　霓虹之下 · 短流程　↗</button>'}</div>`,
+        `<div class="missionTiles">${missions.map(([key, no, title, loc, desc]) => `<button data-cmd="${key}" id="start-${key}" class="tile ${key}"><div class="art"><span>MISSION　${no}</span></div><div class="copy"><small>${loc}</small><h3>${title}</h3><p>${desc}</p><div><b>${hard ? '挑战专家' : '进入行动'}　→</b><small>${completed[key + (hard ? 'X' : '')]?.best ? '路线 ' + progress(key, completed[key + (hard ? 'X' : '')]) + '　最佳 ' + completed[key + (hard ? 'X' : '')].best : '未完成'}</small></div></div></button>`).join('')}</div><div class="legacy">${hard ? '巡逻更快，暴露更容易。列车限时 3 分 30 秒，海事馆限时 2 分 35 秒，转桥调度次数减半。第四关 66 秒，送稿人看得更远、记得更久。第五关要凭动作推断去向，第六关独立判断双色印纹。天桥的相机扫得更广，夜渡限移一站，剧院增加第五拍，橘园里只要路过相邻的目击者就会引起怀疑。' : '<button data-cmd="classic" id="start-classic">首版回顾　/　霓虹之下 · 短流程　↗</button>'}</div>`,
       )
     } else if (page === 'agents') {
       const bios = cast.slice(0, 3)

@@ -53,9 +53,11 @@ const paths = [
   'assets/launch.webp',
   'assets/writer0.webp',
   'assets/theatre.webp',
+  'assets/orangery.webp',
 ]
 const cast = [8, 9, 10, 11, 12, 13, 14, 15, 19, 20, 21]
 const sheets = {
+  letters: [50, 36, 37, 38, 39, 43, 48],
   rehearsal: [49, 43, 8, 10, 19, 21, 28],
   ferry: [46, 47, 42, 43, 48, 8, 19, 28],
   aperture: [41, 42, 43, 44, 45, 36, 37, 29],

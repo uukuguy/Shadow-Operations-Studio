@@ -686,7 +686,10 @@ export function fieldPlayer({ library, audio, prefs, store, leave, start, load, 
   }
   function render(force = false) {
     if (!active || root.hidden) return
-    if (selected >= 0 && zoom > 1) camera = { x: s.team[selected].x, y: s.team[selected].y - 38 }
+    if (selected >= 0 && zoom > 1) {
+      const head = m.follow?.(s, selected) || s.team[selected]
+      camera = { x: head.x, y: head.y - 38 }
+    }
     const key = [
       s.tick,
       canvas.clientWidth,

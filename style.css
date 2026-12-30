@@ -8191,6 +8191,8 @@ dialog:has(#handbook) {
   margin: 14px 0;
 }
 .contactReel button {
+  min-width: 0;
+  white-space: normal;
   padding: 11px 3px;
   font-size: 13px;
   color: #bdd1d6;
@@ -8347,4 +8349,14 @@ dialog:has(#handbook) {
   #fieldOps[data-mode='rehearsal'] .foRow[data-row^='beat'] .foOpts button {
     min-height: 34px;
   }
+}
+.tile.letters .art,
+.foIntroArt.letters,
+.frame-15 i {
+  background:
+    linear-gradient(0deg, #07172299, transparent 65%),
+    url(assets/orangery.webp) center / cover no-repeat;
+}
+#fieldOps[data-mode='letters'] .foOpts button {
+  padding-inline: 4px;
 }

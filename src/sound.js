@@ -32,7 +32,7 @@ export class Sound {
         ? this.rehearsal
         : mode === 'aperture'
           ? this.aperture
-          : mode === 'oriole'
+          : mode === 'oriole' || mode === 'letters'
             ? this.oriole
             : mode === 'summit' || mode === 'foundry'
               ? this.summit
@@ -91,7 +91,7 @@ export class Sound {
     }
     const sounds = this.foley
     const o = s.ops
-    for (const a of [...s.team, ...[o.g, o.w, o.ward].filter(Boolean)]) {
+    for (const a of [...s.team, ...[o.g, o.w, o.ward, o.duan].filter(Boolean)]) {
       const pan = a.x / 793 - 1
       if (a.stepAt === s.tick)
         sounds.emit(
