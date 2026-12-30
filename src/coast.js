@@ -10,7 +10,7 @@ export const coastPoints = {
     label: '灯塔值班簿',
     who: 1,
     time: 2.3,
-    tip: '灯塔值班员可增加一次转桥延时。',
+    tip: '灯塔值班员可增加一次转桥调度。',
   },
   shipLog: {
     x: 1360,
@@ -66,7 +66,7 @@ export const coastPoints = {
     label: '读北岸潮尺',
     who: 1,
     time: 1.4,
-    tip: '南北任一潮尺即可。平潮时与桥心同步。',
+    tip: '任一潮尺即可。两岸同时读数可在桥心冲印。',
   },
   gaugeSouth: {
     x: 823,
@@ -74,7 +74,37 @@ export const coastPoints = {
     label: '读南岸潮尺',
     who: 2,
     time: 1.4,
-    tip: '任选一处读数，抵达后可等待平潮。',
+    tip: '若另一岸已派人，再点这里可改为两岸同读。',
+  },
+  copyHub: {
+    ...hub,
+    label: '桥心冲印',
+    time: 3.2,
+    who: 0,
+    tip: '两岸潮尺已对准。青龙在桥心独自冲印，再沿南北桥分送。',
+  },
+  transmit: {
+    ...hub,
+    label: '桥心发片',
+    time: 1.1,
+    who: 0,
+    tip: '青龙留在桥心，等两岸就绪后沿桥送出照片。',
+  },
+  collectNorth: {
+    x: 784,
+    y: 162,
+    label: '北馆收片',
+    time: 1.2,
+    who: 1,
+    tip: '白狐在北端接片。三人同时留守，南北通桥须持续 2.5 秒。',
+  },
+  collectSouth: {
+    x: 784,
+    y: 758,
+    label: '南埠收片',
+    time: 1.2,
+    who: 2,
+    tip: '墨子在南端接片。桥转动时暂停传片，靠岸后自动重试。',
   },
   copyWest: {
     x: 247,
@@ -130,7 +160,7 @@ export const coastSteps = [
     '潮声里的照片',
     '两份独立记录',
     '清晨六点，海事馆收到一张照片。图注说中美联合浮标试验已经中止，船正返港。可我在船上，记得我们才刚出航。请你们到灯塔、科考船和北馆，任选两处核实。',
-    '点两个金标分头调查，打开「协同」试试自动对时。灯塔提供转桥延时，船上有通行证，北馆有叠图提示。',
+    '点两个金标分头调查，打开「协同」试试自动对时。灯塔增加调度次数，船上有通行证，北馆有叠图提示。',
   ],
   [
     '海峡灯语',
@@ -142,7 +172,7 @@ export const coastSteps = [
     '一线平潮',
     '从桥心复拍',
     '原照片是在平潮时拍的。青龙带相机到桥心，岸边任选一人读潮尺。让两端都保持原位，等水面平静再拍一张。',
-    '点击桥心和任一潮尺。队员会自动候桥、登桥和拍照。每 20 秒有 7 秒平潮，最少需要 2 秒。',
+    '点桥心与任一潮尺，平潮时留守 2 秒。想在桥心直接冲印，就同时安排两岸读数，三人一起等平潮。',
   ],
   [
     '两份冲印',
@@ -157,14 +187,20 @@ export const coastSteps = [
     '先派两人，再用 T 对时。若错过窗口，两处都能重新办理。可选的摄影师证词必须在送达第二份照片前取得。',
   ],
 ].map(([name, hint, intro, tip]) => ({ name, hint, intro, tip, area: '湾区海事馆' }))
+export const delivery = ['transmit', 'collectNorth', 'collectSouth']
+export const simultaneousReadings = (s) =>
+  ['gaugeNorth', 'gaugeSouth'].every(
+    (k) => s.found[k] || s.team[coastPoints[k].who].orders.some((o) => o.key === k),
+  )
+export const dispatchReady = (s) => !bridgeClock(s).turn && bridgeClock(s).q % 2 === 0
 export const coastGoals = (s) => {
   const f = s.found
   const list = {
     16: shoreKeys,
     17: ['westBeam', 'eastBeam', 'reflector'],
     18: ['cameraDeck', 'gaugeNorth', 'gaugeSouth'],
-    19: ['copyWest', 'copyEast'],
-    20: ['sendBoat', f.copyWest ? 'signFox' : 'signMo'],
+    19: ['copyWest', 'copyEast', ...(s.stereo ? ['copyHub'] : [])],
+    20: f.copyHub ? delivery : ['sendBoat', f.copyWest ? 'signFox' : 'signMo'],
   }[s.stage]
   return [...list, ...(s.stage === 16 ? [] : ['wideShot'])].filter((k) => !f[k])
 }
@@ -184,12 +220,22 @@ export function coastHeading(s) {
       ]
     case 18:
       return [
-        '桥心 + 任一潮尺　' + (+!!f.cameraDeck + +!!(f.gaugeNorth || f.gaugeSouth)) + '/2',
+        simultaneousReadings(s)
+          ? '两岸同读　' + (+!!f.cameraDeck + +!!f.gaugeNorth + +!!f.gaugeSouth) + '/3'
+          : '桥心 + 任一潮尺　' + (+!!f.cameraDeck + +!!(f.gaugeNorth || f.gaugeSouth)) + '/2',
         sync || (c.flat ? '平潮剩余 ' + c.tideNext + ' 秒' : c.tideNext + ' 秒后平潮'),
       ]
     case 19:
+      if (s.stereo) return ['双岸已校准 · 三选一', '西塔 / 东船 / 桥心冲印']
       return ['选一处合印 · 二选一', '西塔延时 / 东船引导通行']
     default:
+      if (f.copyHub)
+        return [
+          '南北传片　' + delivery.filter((k) => f[k]).length + '/3',
+          s.sync
+            ? '传片中 · ' + Math.max(0, 2.5 - s.sync).toFixed(1) + ' 秒'
+            : '三人留守 · 南北通桥 2.5 秒',
+        ]
       return [
         f.sendBoat ? '母片送往北馆' : f.signMo || f.signFox ? '副本送到南埠' : '南北两端分别递交',
         s.sealTime
@@ -200,7 +246,7 @@ export function coastHeading(s) {
 }
 export function coastFact(s, k) {
   const info = {
-    towerLog: '值班簿上写着「发航灯亮」。灯塔同意额外为转桥延时一次。',
+    towerLog: '值班簿上写着「发航灯亮」。灯塔同意再调度一次转桥。',
     shipLog: '船长记下第一枚浮标下水的位置。临时通行证已发给全队，巡逻视距缩短。',
     exhibit: '展厅提供了带定位十字的底片边框，可辨认原图的偏移方向。',
     westBeam: '西塔发光设备已就位，墨子正在留守。',
@@ -211,6 +257,10 @@ export function coastFact(s, k) {
     gaugeSouth: '南岸潮尺与取景器对时成功。',
     wideShot: '摄影师出示未裁切的全景照。图注把出航写成返航，裁掉了刚被放下的浮标。',
     copyWest: '灯塔暗房交给白狐一套母片，双方同意将递交间隔放宽到 16 秒。',
+    copyHub: '两岸潮尺给出了同一条水平线。青龙在桥心完成了双份冲印。',
+    transmit: '桥心收发器校准完毕。',
+    collectNorth: '白狐就位，北馆接片。',
+    collectSouth: '墨子就位，南埠接片。',
     copyEast: '母片交给墨子。船员请工作人员引导全队通行 12 秒。',
     sendBoat: '渡船收到副本。',
     signFox: '白狐已交存母片。',
@@ -238,12 +288,12 @@ export function coastTask(s, k) {
     s.source = shoreKeys.find((n) => !f[n])
     return true
   }
-  if (k === 'copyEast' || k === 'copyWest') {
+  if (k === 'copyEast' || k === 'copyWest' || k === 'copyHub') {
     if (k === 'copyEast') for (const g of s.guards) g.chat = 12
     s.exit = k
     return true
   }
-  if (s.stage === 20 && k !== 'wideShot') {
+  if (s.stage === 20 && !f.copyHub && k !== 'wideShot') {
     if (f.sendBoat && (f.signFox || f.signMo)) {
       s.end = 'won'
       s.events.push({ type: 'won' })
@@ -256,21 +306,43 @@ export function coastExpiry(s) {
   s.events.push({ type: 'coastExpired' })
 }
 export function coastSync(s) {
-  if (s.stage !== 17 && s.stage !== 18) return false
+  const transfer = s.stage === 20 && s.found.copyHub
+  if (s.stage !== 17 && s.stage !== 18 && !transfer) return false
   const beams = s.stage === 17
-  const keys = beams ? ['westBeam', 'eastBeam'] : ['cameraDeck', 'gaugeNorth', 'gaugeSouth']
+  const keys = transfer
+    ? delivery
+    : beams
+      ? ['westBeam', 'eastBeam']
+      : ['cameraDeck', 'gaugeNorth', 'gaugeSouth']
   const f = s.found
   for (const k of keys) {
     const p = coastPoints[k],
       a = s.team[p.who]
     if (f[k] && Math.hypot(a.x - p.x, a.y - p.y) > 20) delete f[k]
   }
-  const ready = beams
-    ? f.westBeam && f.eastBeam && beamReady(s)
-    : f.cameraDeck && (f.gaugeNorth || f.gaugeSouth) && bridgeClock(s).flat
+  // A second gauge order explicitly opts into stereo. An interrupted
+  // read must never inherit seconds accrued with only one shore present.
+  const stereo = s.stage === 18 && simultaneousReadings(s)
+  const ready = transfer
+    ? delivery.every((k) => f[k]) && dispatchReady(s)
+    : beams
+      ? f.westBeam && f.eastBeam && beamReady(s)
+      : f.cameraDeck &&
+        (stereo ? f.gaugeNorth && f.gaugeSouth : f.gaugeNorth || f.gaugeSouth) &&
+        bridgeClock(s).flat
+  if (s.stage === 18 && stereo !== !!s.readingBoth) {
+    s.readingBoth = stereo
+    s.sync = 0
+  }
   s.sync = ready ? s.sync + 1 / 30 : 0
-  if (s.sync < 2 - 1e-7) return false
+  if (s.sync < (transfer ? 2.5 : 2) - 1e-7) return false
+  if (transfer) {
+    s.end = 'won'
+    s.events.push({ type: 'won' })
+    return false
+  }
   if (beams) return true
+  s.stereo = stereo
   s.print = { x: 0, y: 0 }
   s.puzzle = 'lens'
   s.events.push({ type: 'puzzle' })

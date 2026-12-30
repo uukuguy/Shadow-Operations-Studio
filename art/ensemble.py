@@ -1,4 +1,4 @@
-"""Original orthographic cast for the two campaign missions.
+"""Original orthographic cast for Shadow Operations.
 Run with Blender 4.3+ in background mode from the project root.
 All dimensions in meters. Each frame has its origin at ground contact.
 """
@@ -118,8 +118,20 @@ def figure(kind,pose):
     crouch=13<=pose<=21
     inspect=22<=pose<=25
     speak=26<=pose<=29
-    phase=TAU*((pose-1)/12 if pose<=12 else (pose-13)/8)
-    f=sin(phase) if walk else 0
+    run=30<=pose<42
+    idle=42<=pose<48
+    offer=48<=pose<54
+    case=54<=pose<60
+    photo=60<=pose<66
+    piano=66<=pose<72 or 86<=pose<90
+    sign=72<=pose<78
+    radio=78<=pose<82
+    meter=82<=pose<86
+    frame=(pose-30)%6 if pose<78 else (pose-78)%4
+    t=frame/5 if pose<78 else frame/3
+    cycle=frame*pi/3+kind*.69
+    phase=TAU*((pose-30)/12 if run else (pose-1)/12 if pose<=12 else (pose-13)/8)
+    f=sin(phase) if walk or run else 0
     gesture=sin((pose-22)*pi/2)
     stride=.34 if not crouch else .23
     pelvis_z=.93+.064*(not walk and not crouch)-.192*crouch-.071*inspect
@@ -127,7 +139,62 @@ def figure(kind,pose):
     center=V((-.012 if not walk else 0,.045*crouch,pelvis_z))
     lean=.36*crouch+.125*walk+.22*inspect
     twist=-f*.165
-    torso=shift(center)@spin(lean,0,twist)
+    nod=gaze=roll=0
+    if run:
+        # At midstance the centre of mass is lowest. The knees fold
+        # during recovery, with a short airborne phase at full stride.
+        center=V((.014*f,.092,.891-.063*cos(phase*2)))
+        lean=.297+.028*cos(phase*2+.5)
+        twist=-f*.32
+        roll=-cos(phase)*.052
+        nod=-.11
+    if idle:
+        center.x=.039*sin(cycle)
+        center.z+=.011*cos(cycle)
+        lean=.04+.024*cos(cycle)
+        twist=.088*sin(cycle)
+        roll=.03*sin(cycle)
+        gaze=.32*sin(cycle+.7)
+        nod=.039*cos(cycle)
+    if case:
+        low=[0,.45,.88,1,1,1][frame]
+        center=V((-.03*low,.06*low,.957-.447*low))
+        lean=.13+.43*low
+        nod=.44*low
+        twist=-.14*low
+    if photo:
+        center.z=.946-.021*sin(t*pi)
+        lean=.08+.058*t
+        twist=-.12+.11*t
+        nod=.43*(1-t)
+    if piano:
+        seat=1 if pose<86 else [.05,.35,.68,.9][pose-86]
+        center=V((.042*sin(cycle)*seat,.128*seat,.976-.39*seat))
+        lean=.144+.079*sin(cycle)+.3*sin(seat*pi)
+        twist=.11*cos(cycle)
+        nod=.303+.075*cos(cycle*2)
+        roll=.04*sin(cycle)
+        gaze=.25*cos(cycle)
+        # The bench and keybed are already painted into the lobby. Only
+        # articulate the player here. The compositor uses their seat anchor.
+    if sign:
+        lean=.138+.041*sin(t*pi)
+        twist=-.16
+        nod=.48-.21*(frame==5)
+    if offer:
+        twist=-.22*t
+        lean=.155*t
+        nod=.09*sin(t*pi)
+        center.y=-.045*t
+    if radio:
+        gaze=.19*t
+        roll=.112*t
+        nod=.206*t
+    if meter:
+        nod=.292
+        twist=.11*sin(frame*pi/2)
+        lean=.15
+    torso=shift(center)@spin(lean,roll,twist)
     for side in (-1,1):
         # Heel contacts the floor as the opposite knee leads. The trailing
         # toe rolls before lift-off, with thigh and shin joined by IK.
@@ -136,8 +203,27 @@ def figure(kind,pose):
         lift=max(0,side*cos(phase)) if walk else 0
         forward=side*stride*f if walk else side*(.12 if crouch else .054)
         ankle=V((stance*(1.15+.32*crouch),-forward,.095+lift*.138))
+        toe=.43*lift
+        if run:
+            recover=max(0,side*cos(phase))
+            push=max(0,-side*f)
+            toe=1.06*recover+.42*push-.23*max(0,side*f)
+            ankle.y=-side*f*.482+.18*recover
+            ankle.z=.103+.304*recover+.144*push+.067*f*f
+        if piano:
+            ankle.y=-.244*seat-side*.043
+            ankle.x*=1.27
+            toe=-.08*(1+cos(cycle))*int(side>0)
+        if case:
+            ankle.y=low*(.41 if side>0 else -.301)
+            ankle.x*=1.37
+            if side>0:
+                ankle.z+=.102*low
+                toe=1.265*low
         k=knee(hip,ankle,V((side*.18,-1,0)),.457)
-        foot=shift(ankle)@spin(.43*lift,0,.095*side)
+        if case and side>0:
+            k=k.lerp(V((.137,-.023,.108)),low**3)
+        foot=shift(ankle)@spin(toe,0,.095*side)
         box(foot,(0,-.055,-.060),.14,.287,.061,boots)
         box(foot,(0,-.068,-.084),.147,.293,.037,'11121b')
         blob(foot,(0,-.066,-.028),.071,.134,.061,boots)
@@ -165,22 +251,70 @@ def figure(kind,pose):
         box(torso,(0,.137,.274),.302,.146 if tech else .092,.378,pants)
         box(torso,(0,.185,.286),.279,.116 if tech else .061,.302,coat)
         box(torso,(0,.248 if tech else .217,.358),.22,.018,.038,trim)
-        for j in (-1,1):
-            box(torso,(.129*j,-.097,.34),.048,.061,.333,pants)
-            box(torso,(.129*j,-.129,.402),.045,.019,.041,lining)
-            box(torso,(.09*j,-.12,.144),.146,.074,.131,pants)
-            box(torso,(.09*j,-.158,.176),.148,.023,.03,lining)
+        for flank in (-1,1):
+            box(torso,(.129*flank,-.097,.34),.048,.061,.333,pants)
+            box(torso,(.129*flank,-.129,.402),.045,.019,.041,lining)
+            box(torso,(.09*flank,-.12,.144),.146,.074,.131,pants)
+            box(torso,(.09*flank,-.158,.176),.148,.023,.03,lining)
         box(torso,(-.077,-.163,.333),.09,.015,.046,trim)
     elif guard or service:
         box(torso,(.073,-.15,.36),.1,.018,.046,'f6d198')
         box(torso,(0,-.153,.379),.038,.018,.185,pants)
-        for j in (-1,1):
-            box(torso,(.158*j,0,.505),.12,.071,.039,'cfb37f')
+        for flank in (-1,1):
+            box(torso,(.158*flank,0,.505),.12,.071,.039,'cfb37f')
     else:
         scarf='bfa98c' if elder else 'ebac67' if slim else '873834'
         loft(torso,[(.452,.147,.139),(.51,.157,.15),(.564,.132,.132)],scarf)
         box(torso,(.083,-.141,.367),.093,.049,.247,scarf)
 
+    # Props and grips refer to the same transforms so they stay in the
+    # hands through all eight camera angles, including foreshortened views.
+    if offer:
+        doc=torso@shift((.142-.075*t,-.297-.299*t,.202+.162*t))@spin(-.46+.37*t,0,.24)
+        box(doc,(0,0,0),.227,.253,.024,'bc8646')
+        box(doc,(0,0,.013),.212,.224,.009,'f5eddb')
+        box(doc,(0,-.044,.019),.213,.045,.01,trim)
+        box(doc,(.058,.049,.023),.05,.05,.008,'c74537')
+    if case:
+        base=shift((0,-.5,.091))
+        box(base,(0,0,0),.519,.373,.169,'151c27')
+        box(base,(0,0,.072),.521,.371,.014,'b69569')
+        for i in (-1,1):box(base,(i*.16,.188,.055),.058,.016,.039,'d5ae64')
+        lid=base@shift((0,-.178,.088))@spin([0,0,0,.51,1.15,1.48][frame],0,0)
+        box(lid,(0,.175,.028),.512,.356,.059,'38495a')
+        box(lid,(0,.18,.055),.24,.108,.024,lining)
+        box(lid,(0,.176,0),.44,.273,.01,'1daaba+')
+        for i in range(-2,3):box(lid,(0,.176+i*.04,-.007),.355-.042*i,.014,.011,'8eead7+')
+        box(base,(0,.029,.094),.406,.22,.012,'dddacf')
+        box(base,(.094,.06,.105),.132,.065,.01,trim)
+    if photo:
+        lift=[0,.24,.56,.89,1,1][frame]
+        camera=torso@shift((.02,-.39+.135*lift,.21+.459*lift))@spin(-.34*(1-lift),0,0)
+        box(camera,(0,0,0),.323,.132,.185,'191f27')
+        box(camera,(.044,.021,.098),.136,.102,.051,'445268')
+        box(camera,(0,.069,0),.21,.02,.118,'4ac6d9+')
+        axis=camera@spin(pi/2,0,0)
+        loft(axis,[(.014,.083,.083),(.086,.094,.094),(.17,.077,.077),(.201,.094,.094),(.235,.094,.094)],'111820',16)
+        loft(axis,[(.159,.089,.089),(.176,.089,.089)],'c98f5f',16)
+        blob(axis,(0,0,.232),.077,.077,.016,'39bde1+')
+        blob(axis,(0,0,.244),.055,.055,.009,'183860')
+        blob(axis,(.026,.031,.25),.014,.014,.007,'e5ffff+')
+    if sign:
+        board=torso@shift((-.025,-.467,.238))@spin(-.475,0,-.013)
+        box(board,(0,0,0),.354,.401,.027,'ab723f')
+        box(board,(0,-.005,.016),.316,.36,.013,'fff5e4')
+        box(board,(0,-.167,.023),.161,.052,.02,'607386')
+        for i in range(4):box(board,(0,-.099+i*.039,.027),.225,.01,.005,'818e99')
+        pen=board@shift((-.068+.172*t,.087+.02*sin(5*t*pi),.026+.046*(frame==5)))@spin(-.405,.6,.21)
+        sleeve(pen@V((0,0,0)),pen@V((0,0,.17)),.009,.015,'132546')
+        for i in range(frame):box(board,(-.05+i*.035,.085+.01*sin(i*3),.026),.038,.014,.008,'0c4266')
+    if meter:
+        rig=torso@shift((0,-.47,.304+.019*sin(frame*pi/2)))@spin(-.41,0,0)
+        box(rig,(0,0,0),.335,.243,.112,'1a2438')
+        box(rig,(0,0,.056),.282,.21,.019,'42d2ec+')
+        box(rig,(0,-.102,.061),.13,.04,.018,'eeface+')
+        sleeve(rig@V((-.122,-.097,.025)),rig@V((-.122,-.212,.277)),.014,.014,'28343e')
+        for i in range(5):box(rig,(i*.048-.096,.03,.079),.022,.012+abs(.086*cos(i*1.96+frame*pi/2)),.008,'166685')
     for side in (-1,1):
         shoulder=torso@V((side*breadth,0,.446))
         extension=-f*side
@@ -190,6 +324,25 @@ def figure(kind,pose):
         if crouch: hand+=V((side*.031,-.154,.171))
         if inspect: hand=torso@V((side*.11,-.485,.245+side*.06*gesture))
         if speak and side>0: hand=torso@V((side*.246,-.409,.316+.096*gesture))
+        if run:
+            hand=shoulder+V((side*(.043-.078*extension),-.17-.299*extension,-.219+.228*extension))
+        if idle: hand+=V((.016*side*sin(cycle),.039*side*cos(cycle),.02*sin(cycle)))
+        if offer:
+            if side>0:hand=doc@V((.095,.066,0))
+            else:hand=torso@V((-.13,-.225,.225))
+        if case:
+            target=lid@V((.147*side,.322,.031))
+            if side>0 and frame>=4:target=base@V((.065,.034,.125))
+            hand=at(hand,target,low)
+        if photo:hand=camera@V((.144,.0,.012) if side>0 else (-.059,-.131,-.072))
+        if piano:
+            hand=V((side*.189+.106*cos(cycle),-.51+.029*side*sin(cycle),.863+.045*max(0,side*sin(cycle))+.204*(1-seat)))
+            for n in range(-2,3):
+                finger=hand+V((n*.017,-.062,-.018))
+                blob(ident,finger,.013,.051,.025,boots)
+        if sign:hand=board@V((-.166,0,.009)) if side<0 else pen@V((0,0,.082))
+        if radio and side>0:hand=at(hand,torso@V((.183,-.033,.667)),t)
+        if meter: hand=rig@V((.17*side,.018,0))
         elbow=knee(shoulder,hand,V((side*.58,.57,-1)),.296)
         blob(ident,shoulder,.101 if slim else .118,.111,.106,coat)
         sleeve(shoulder,elbow,.099 if slim else .115,.079,coat,True)
@@ -206,7 +359,7 @@ def figure(kind,pose):
             box(plate,(0,0,.024),.17,.163,.01,'8fdde4+')
     # Jaw, hair, expression, caps and headset. The head turns independently
     # of shoulder rotation so the eyes keep tracking a point at street level.
-    head=torso@shift((0,-.02,.695))@spin(-lean*.57+.23*inspect,0,-twist*.9+.24*gesture*speak)
+    head=torso@shift((0,-.02,.695))@spin(-lean*.57+.23*inspect+nod,0,-twist*.9+.24*gesture*speak+gaze)
     loft(head,[(-.16,.053,.062,0,-.05),(-.114,.097,.108,0,-.02),(-.025,.124,.137),(.044,.127,.14),(.106,.109,.115),(.149,.057,.069)],skin,16)
     blob(head,(0,.044,.03),.137,.128,.141,hair)
     blob(head,(0,.002,.106),.138,.146,.091,hair)
@@ -235,7 +388,7 @@ def figure(kind,pose):
         blob(head,(.035,0,.117),.132,.155,.085,hair)
         blob(head,(-.068,-.068,.089),.082,.104,.079,hair)
         blob(head,(0,.169,.084),.082,.07,.073,trim)
-        tail=V((.076*f,.252,-.164-.035*f))
+        tail=V((.079*f+.041*sin(cycle)*idle,.252+.112*run,-.164-.035*f+.069*run+.054*run*sin(phase*2)))
         sleeve(head@V((0,.198,.092)),head@tail,.079,.041,hair,True)
     else:
         for j in range(5):
@@ -245,7 +398,7 @@ def figure(kind,pose):
         blob(head,(.159,0,-.014),.014,.036,.037,trim)
     return m
 
-def make_sheet(kind, test=False):
+def make_sheet(kind, test=False, action=False):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene=bpy.context.scene
     scene.world=bpy.data.worlds.new('Studio')
@@ -254,19 +407,20 @@ def make_sheet(kind, test=False):
     env.inputs[0].default_value=(.62,.73,.89,1)
     env.inputs[1].default_value=.64
     materials.clear()
-    rows=2 if test else (15 if kind<3 else 9)
-    cols=8 if test else 16
+    gallery=[31,35,43,53,56,59,61,65,88,69,74,81,83] if action else [0,24]
+    rows=len(gallery) if test else 20 if action else (15 if kind<3 else 9)
+    cols=8 if test else 24 if action else 16
     # Every instance sits on the same plane in camera space. Footprints can
     # never shadow the next cell and the in-game renderer supplies ground shadows.
     elevation=math.radians(27)
     up=V((0,sin(elevation),cos(elevation)))
     towards=V((0,-cos(elevation),sin(elevation)))
-    cell_w, cell_h=(144,184)
+    cell_w, cell_h=(126,161) if action else (144,184)
     height=2.39
     width=height*cell_w/cell_h
     heading=pi/2
     for i in range(rows*cols//8):
-        pose=[0,24][i] if test else i if kind<3 or i<13 else (i-13)%4+26
+        pose=gallery[i] if test else i+30 if action else i if kind<3 or i<13 else (i-13)%4+26
         mesh=figure(kind,pose).mesh("Pose%02d"%pose)
         for a in range(8):
             k=i*8+a
@@ -274,7 +428,9 @@ def make_sheet(kind, test=False):
             scene.collection.objects.link(ob)
             x=(k%cols+.5-cols*.5)*width
             y=(rows*.5-k//cols-0.83)*height
-            ob.matrix_world=shift(V((x,0,0))+up*y)@spin(0,0,heading-a*pi/4)
+            # Orient the playing hands along the painted keyboard.
+            offset=.51 if 66<=pose<72 or pose>=86 else 0
+            ob.matrix_world=shift(V((x,0,0))+up*y)@spin(0,0,heading-(a+offset)*pi/4)
             ob.visible_shadow=False
     for light_pos,energy,color in [
         ((-3,-4,6),2.55,(1.0,.84,.73)),
@@ -309,10 +465,12 @@ def make_sheet(kind, test=False):
     scene.render.image_settings.file_format='PNG' if test else 'WEBP'
     scene.render.image_settings.color_mode='RGBA'
     scene.render.image_settings.quality=92
-    scene.render.filepath=os.path.abspath(('playtest/pose%d.png' if test else 'assets/cast%d.webp')%kind)
+    target=('playtest/v4/gallery%d.png' if test else 'assets/action%d.webp') if action else ('playtest/pose%d.png' if test else 'assets/cast%d.webp')
+    scene.render.filepath=os.path.abspath(target%kind)
     bpy.ops.render.render(write_still=True)
 
 if __name__=='__main__':
     flags=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
-    for kind in [int(k) for k in flags if k.isnumeric()] or range(8):
-        make_sheet(kind,'test' in flags)
+    action='action' in flags
+    for kind in [int(k) for k in flags if k.isnumeric()] or range(3 if action else 8):
+        make_sheet(kind,'test' in flags,action)

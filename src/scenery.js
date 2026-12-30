@@ -1,7 +1,9 @@
-import { CAR, railClock, railY, carOf, receivingDesk } from './rail.js'
+import { frontHandoff } from './connections.js'
+import { walker } from './stride.js'
+import { CAR, railClock, railY, carOf, receivingDesk, trainNav } from './rail.js'
 import { glow, oval, line, crowd } from './actors.js'
 import { nav } from './navigation.js'
-import { points, atHotel, atPlaza } from './level.js'
+import { points, atHotel, atPlaza, silhouettes } from './level.js'
 const rect = (c, x, y, w, h, color) => {
   c.fillStyle = color
   c.fillRect(x, y, w, h)
@@ -239,6 +241,24 @@ function cityShop(list, t, florist) {
     list.push(a)
   }
 }
+// Pedestrians yield the foreground to guards and operatives in the
+// narrow aisle. The blend depends only on the current positions so that
+// scrubbing the preview backwards is continuous and exactly reversible.
+export function yieldAisle(walker, actors) {
+  if (!walker.moving || !trainNav.free(walker)) return
+  let weight = 0
+  for (const a of actors) {
+    const dx = Math.abs(walker.x - a.x),
+      dy = Math.abs(walker.y - a.y)
+    if (a.gone || dx >= 136 || dy >= 65) continue
+    const f = unit((136 - dx) / 110) * unit((65 - dy) / 33)
+    weight = Math.max(weight, f * f * (3 - 2 * f))
+  }
+  if (!weight) return
+  const edge = trainNav.nearest({ x: walker.x, y: walker.y - 42 })
+  walker.y += weight * (edge.y - walker.y)
+  if (weight > 0.55) walker.fade = (walker.fade ?? 1) * (1 - 0.38 * (weight - 0.55))
+}
 function passengers(people, s) {
   const { cycle, t, lap, dining, service } = railClock(s)
   for (let i of [0, 1, 2, 3, 7]) {
@@ -390,6 +410,8 @@ export function inhabitants(s, t) {
   }
   if (s.mode === 'rail') {
     passengers(people, s)
+    const actors = [...s.guards, ...s.team]
+    for (const p of people) yieldAisle(p, actors)
     people.push({
       x: points.witness.x - 65,
       y: 570,
@@ -406,6 +428,15 @@ export function inhabitants(s, t) {
       const p = points['meet' + receivingDesk(s).coach]
       people.push({ x: p.x, y: p.y - 26, face: 1.58, civilian: true, style: 4, talking: true })
     } else if (s.stage === 13) {
+      if (frontHandoff(s))
+        people.push({
+          x: points.frontDesk.x - 66,
+          y: points.frontDesk.y,
+          face: 0,
+          civilian: true,
+          style: 1,
+          talking: true,
+        })
       people.push({
         x: points.terrace.x + 69,
         y: points.terrace.y,
@@ -427,25 +458,7 @@ export function inhabitants(s, t) {
     people.push({ x: 254, y: 605, face: 0.08, civilian: true, style: 1, talking: true })
     people.push({ x: 1161, y: 378, face: 1.23, civilian: true, style: 2 })
   } else if (atPlaza(s.stage)) {
-    for (let j = 0; j < 8; j++) {
-      const east = j % 2
-      const bottom = j % 4 < 2
-      const min = bottom ? 515 : 366,
-        max = bottom ? 1146 : 1136
-      const span = max - min,
-        n = (t * 36 + (Math.floor(j / 4) * span) / 2 + (east ? 70 : 170)) % span
-      const fade = Math.min(1, n / 48, (span - n) / 48)
-      people.push({
-        x: east ? min + n : max - n,
-        y: bottom ? 736 + east * 42 : 359 + east * 36,
-        face: east ? 0 : 3.14,
-        stride: t * 4 + j,
-        moving: true,
-        style: j % 4,
-        fade,
-        umbrella: ['#285472', '#889cac', '#ad392c'][j % 3],
-      })
-    }
+    for (let j = 0; j < 8; j++) people.push(walker(t, j))
     people.push({ x: 295, y: 557, face: -0.3, civilian: true, style: 2 })
   } else if (atHotel(s.stage)) {
     for (let j = 0; j < 4; j++) {
@@ -490,33 +503,92 @@ function metro(c, t) {
   glow(c, 1944, 6, 102, '#b0eaff88')
   c.restore()
 }
-function auto(c, x, y) {
+// Approach the stop line, brake smoothly for 1.4s, wait through the
+// crossing phase and accelerate for 1.6s. Same clock as the taxi receipt.
+export function trafficAt(f) {
+  const x =
+    f < 4.6
+      ? 635 + (f - 4.6) * 110
+      : f < 6
+        ? 712 - 77 * ((6 - f) / 1.4) ** 2
+        : f <= 10
+          ? 712
+          : f < 11.6
+            ? 712 + 88 * ((f - 10) / 1.6) ** 2
+            : 800 + (f - 11.6) * 110
+  return { x, y: 509 - x * 0.42, brake: f >= 4.6 && f < 10, moving: f < 6 || f > 10 }
+}
+function streetCar(c, car, f, t) {
+  const { x, y, brake, moving } = trafficAt(f)
+  if (x < 277 || x > 1250) return
   c.save()
   c.translate(x, y)
-  c.rotate(-0.44)
-  c.scale(0.89, 0.76)
-  oval(c, 0, 9, 60, 26, '#01040894')
-  for (let v of [-31, 33]) oval(c, v, 18, 10, 11, '#000611', '#3d4a58', 3)
+  c.globalAlpha = unit((x - 277) / 85) * unit((1250 - x) / 85)
+  // A short broken reflection below the near side, with separate glossy
+  // streaks under the tail lamps. Coordinates are from the Blender camera.
+  const image = () => c.drawImage(car, -68, -62, 136, 93.5)
+  c.save()
+  c.transform(1, -0.42, 0, 1, 0, 0)
   c.beginPath()
-  c.roundRect(-52, -22, 104, 40, 12)
-  c.fillStyle = '#415266'
-  c.fill()
-  rect(c, -50, -16, 97, 12, '#758da4')
-  c.beginPath()
-  c.roundRect(-29, -30, 60, 31, 8)
-  c.fillStyle = '#071622'
-  c.fill()
-  rect(c, -19, -30, 36, 12, '#93a9bb')
-  rect(c, -26, -16, 49, 3, '#36859c')
-  for (let v of [-11, 7]) {
-    rect(c, -53, v, 6, 7, '#ff5347')
-    glow(c, -50, v, 28, '#ff3b29af')
-    rect(c, 48, v, 6, 7, '#d1feff')
-    glow(c, 56, v, 37, '#9cddffba')
+  for (let i = 0; i < 11; i++) {
+    const d = Math.sin(i * 2.6 + t * 4)
+    c.rect(-49 + d, 18 + i * 2.2, 95 + d, 1.8 - i * 0.105)
   }
+  c.clip()
+  c.transform(1, 0.42, 0, -0.59, 0, 26)
+  c.globalAlpha *= 0.28
+  image()
+  c.restore()
+  c.save()
+  c.rotate(-0.397)
+  oval(c, 0, 1, 53, 19, '#01050ad1')
+  oval(c, 1, 0, 48, 13, '#000311')
+  c.restore()
+  c.save()
+  c.globalCompositeOperation = 'lighter'
+  c.translate(54, -22)
+  c.rotate(-0.4)
+  c.scale(2.7, 0.75)
+  glow(c, 13, 0, 22, '#96ccff63')
+  c.restore()
+  image()
+  if (moving) {
+    for (const [cx, cy] of [
+      [-12.64, 12.24],
+      [39.45, -10.38],
+    ]) {
+      c.save()
+      c.translate(cx, cy)
+      c.transform(0.78, -0.332, 0, 0.846, 0, 0)
+      oval(c, 0, 0, 5.3, 5.3, '#07111bd0')
+      c.rotate(-x * 0.15)
+      for (let i = 0; i < 8; i++) {
+        c.rotate(Math.PI / 4)
+        line(c, [1.3, 0], [5.1, 0.4], 0.77, '#96b1c9cb')
+      }
+      c.restore()
+    }
+  }
+  c.save()
+  c.globalCompositeOperation = 'lighter'
+  glow(c, 48, -21, 15, '#bfeaffb0')
+  for (const [dx, dy] of [
+    [-49, -3],
+    [-27, 8],
+  ]) {
+    glow(c, dx, dy, brake ? 21 : 13, brake ? '#ff1b0ce3' : '#fa220a83')
+    c.save()
+    c.translate(dx, dy + 24)
+    c.scale(0.46, 1.48)
+    glow(c, 0, 0, brake ? 16 : 12, brake ? '#ff1d0e7e' : '#ff290840')
+    c.restore()
+  }
+  if (brake) glow(c, -23, -22, 13, '#ff231399')
+  c.restore()
   c.restore()
 }
-export function animateCity(c, s, t) {
+
+export function animateCity(c, s, t, car) {
   if (s.stage === 6) {
     c.save()
     c.globalCompositeOperation = 'lighter'
@@ -547,16 +619,38 @@ export function animateCity(c, s, t) {
   if (atHotel(s.stage)) return
   if (t % 18 > 8 && t % 18 < 11) glow(c, 622, 501, 82, '#ffc3796e')
   const f = (s.stageTick / 30 + 2) % 20
-  const x = f < 6 ? 130 + f * 97 : f < 10 ? 712 : 712 + (f - 10) * 107
-  if (x > 325 && x < 1220) auto(c, x, 509 - x * 0.42)
+  streetCar(c, car, f, t)
   const go = f < 6 || f >= 10
-  line(c, [780, 313], [780, 242], 3, '#111c25')
-  rect(c, 771, 232, 18, 39, '#040d11')
-  for (let i = 0; i < 2; i++) {
-    const col = i === 0 ? '#ff4641' : '#29ffbf'
-    oval(c, 780, 242 + i * 17, 5, 6, go === !!i ? col : '#263341')
-    if (go === !!i) glow(c, 780, 242 + i * 17, 23, col + '8c')
+  c.save()
+  c.translate(780, 303)
+  oval(c, 2, 0, 7, 3, '#02050ca1')
+  line(c, [0, 0], [0, -58], 4, '#080e15')
+  line(c, [-1, 0], [-1, -58], 1, '#456073')
+  c.transform(0.94, -0.16, 0, 1, 0, -53)
+  for (const [x, y, col] of [
+    [-5, -22, '#718098'],
+    [-6, -21, '#273746'],
+    [-10, -19, '#101521'],
+  ]) {
+    c.beginPath()
+    c.roundRect(x, y, 19, 38, 3)
+    c.fillStyle = col
+    c.fill()
+    c.strokeStyle = '#465369'
+    c.lineWidth = 0.6
+    c.stroke()
   }
+  for (let i = 0; i < 2; i++) {
+    const y = -8 + 17 * i
+    const col = i === 0 ? '#ff4641' : '#29ffbf'
+    oval(c, 0, y - 1, 7, 8, '#020811', '#303d48', 1)
+    oval(c, 0, y, 5.4, 5.7, go === !!i ? col : '#223140')
+    if (go === !!i) {
+      glow(c, 0, y, 18, col + '8c')
+      oval(c, -0.9, y - 1, 3.6, 3.8, i ? '#94ffe2' : '#ff8780')
+    }
+  }
+  c.restore()
 }
 
 // Foreground contours, in the same projected coordinates as the walk mask.
@@ -614,15 +708,53 @@ const foliage = {
     ],
   ],
 }
+// A single bottom edge is insufficient for the diagonal footprint of
+// a shop or a column. Precompute its near and far contour per screen x.
+const buildings = silhouettes.map((group) =>
+  group.map((poly) => {
+    const xs = poly.filter((_, i) => i % 2 === 0)
+    const ys = poly.filter((_, i) => i % 2 === 1)
+    const left = Math.min(...xs),
+      right = Math.max(...xs)
+    const near = new Float32Array(right - left + 1),
+      far = new Float32Array(right - left + 1).fill(Infinity)
+    for (let i = 0; i < xs.length; i++) {
+      const j = (i + 1) % xs.length
+      for (let x = Math.min(xs[i], xs[j]); x <= Math.max(xs[i], xs[j]); x++) {
+        const y = xs[i] === xs[j] ? ys[i] : ys[i] + ((ys[j] - ys[i]) * (x - xs[i])) / (xs[j] - xs[i])
+        near[x - left] = Math.max(near[x - left], y)
+        far[x - left] = Math.min(far[x - left], y)
+      }
+    }
+    return [Math.max(...ys), poly, { left, right, near, far }]
+  }),
+)
 export function foreground(s) {
+  if (s.mode === 'city' && !atPlaza(s.stage) && s.stage !== 6) return buildings[+atHotel(s.stage)]
   return foliage[atPlaza(s.stage) ? 4 : s.stage] || []
+}
+function depthAt(mask, x) {
+  return Math.min(mask.right - mask.left, Math.max(0, Math.round(x) - mask.left))
+}
+export function underRoof(shapes, a) {
+  return shapes.some(([bottom, , mask]) => {
+    if (!mask || a.y > bottom || a.x < mask.left || a.x > mask.right) return false
+    const i = depthAt(mask, a.x)
+    return a.y >= mask.far[i] && a.y < mask.near[i]
+  })
 }
 export function clipForeground(c, shapes, a) {
   if (!shapes.length) return
   c.beginPath()
   c.rect(-500, -500, 2600, 2200)
-  for (const [bottom, poly] of shapes) {
+  for (const [bottom, poly, mask] of shapes) {
     if (a && a.y > bottom) continue
+    if (
+      a &&
+      mask &&
+      (a.x < mask.left - 60 || a.x > mask.right + 60 || a.y >= mask.near[depthAt(mask, a.x)])
+    )
+      continue
     c.moveTo(poly[0], poly[1])
     for (let j = 2; j < poly.length; j += 2) c.lineTo(poly[j], poly[j + 1])
     c.closePath()

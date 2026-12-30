@@ -1,0 +1,107 @@
+import { missionName, number } from './campaign.js'
+
+// Indices form the texture table used by the canvas renderer and pose sheets.
+// No campaign textures are required to open the desk, archives or chessboard.
+const paths = [
+  'assets/harbor.webp',
+  'assets/hotel.webp',
+  'assets/station.webp',
+  'assets/night.webp',
+  'assets/car1.webp',
+  'assets/car2.webp',
+  'assets/car3.webp',
+  'assets/car4.webp',
+  'assets/cast0.webp',
+  'assets/cast1.webp',
+  'assets/cast2.webp',
+  'assets/cast3.webp',
+  'assets/cast4.webp',
+  'assets/cast5.webp',
+  'assets/cast6.webp',
+  'assets/cast7.webp',
+  'assets/roof.webp',
+  'assets/horizons.webp',
+  'assets/tide.webp',
+  'assets/action0.webp',
+  'assets/action1.webp',
+  'assets/action2.webp',
+  'assets/sedan.webp',
+]
+const cast = [8, 9, 10, 11, 12, 13, 14, 15, 19, 20, 21]
+const sheets = {
+  classic: [0, 1],
+  city: [0, 1, 2, 16, 22, ...cast],
+  rail: [3, 4, 5, 6, 7, 17, ...cast],
+  tide: [18, ...cast],
+}
+
+export function artwork(panel) {
+  const images = []
+  const title = panel.querySelector('h2')
+  const bar = panel.querySelector('progress')
+  const count = panel.querySelector('output')
+  const retry = panel.querySelector('#retryScene')
+  const back = panel.querySelector('#leaveScene')
+  const message = panel.querySelector('p')
+  let active
+  function cancel() {
+    const interrupted = active
+    active = null
+    if (interrupted) for (const image of interrupted) image.removeAttribute('src')
+    panel.close()
+  }
+  panel.oncancel = (event) => {
+    event.preventDefault()
+    cancel()
+  }
+  back.onclick = cancel
+
+  function prepare(mode, enter) {
+    const required = sheets[mode]
+    if (active || !required) return
+    if (required.every((i) => images[i])) return enter()
+    const attempt = (active = new Set())
+    title.textContent = missionName({ mode }) + (mode === 'classic' ? ' · 首版回顾' : '')
+    panel.querySelector('.eyebrow b').textContent = 'MISSION ' + number({ mode })
+    bar.max = required.length
+    function update() {
+      bar.value = required.filter((i) => images[i]).length
+      count.textContent = bar.value + ' / ' + bar.max
+    }
+    update()
+    message.textContent = '正在准备场景和人物动作'
+    retry.hidden = true
+    retry.onclick = null
+    if (!panel.open) panel.showModal()
+    // Start on the heading. Holding Space or Enter while opening an
+    // operation should never activate the first button (cancel).
+    title.focus({ preventScroll: true })
+    // A cancelled decode may reject after another mission was requested.
+    // Its result must never resume that old mission or replace a new save.
+    const loads = required
+      .filter((i) => !images[i])
+      .map(async (i) => {
+        const image = new Image()
+        attempt.add(image)
+        image.src = paths[i]
+        await image.decode()
+        if (active !== attempt) return
+        attempt.delete(image)
+        images[i] = image
+        update()
+      })
+    Promise.allSettled(loads).then((results) => {
+      if (active !== attempt) return
+      active = null
+      if (results.some((r) => r.status === 'rejected')) {
+        message.textContent = '部分画面未能载入。可以重试，已载入的画面会保留。'
+        retry.hidden = false
+        retry.onclick = () => prepare(mode, enter)
+        return
+      }
+      panel.close()
+      enter()
+    })
+  }
+  return { images, prepare, ready: (mode) => sheets[mode]?.every((i) => images[i]) }
+}

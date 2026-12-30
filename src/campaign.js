@@ -1,3 +1,13 @@
+import {
+  unlockedEntries,
+  chime,
+  perk,
+  playback,
+  hasRelay,
+  bothReceipts,
+  frontHandoff,
+  roofEntry,
+} from './connections.js'
 import { coastHeading } from './coast.js'
 import { supplements } from './district.js'
 import { operatives, stationKeys, points, objectives, routeNames, steps } from './level.js'
@@ -32,6 +42,8 @@ export const evidence = {
   console: '调音台的原声与现场试录完全同步。',
   bulletin: '进站记录显示，前一晚 23:34 至 23:40 过隧道，23:40 至 23:51 走跨海大桥，之后停靠山麓站。',
   passenger: '一位同行的速记员交出了会议原始笔记，足以独立证明录音曾被剪接。',
+  relayCafe: '白狐在餐车把会议签章交给青龙。',
+  relayCase: '墨子在行李车转交乘务签章，并为餐车安排了值班签收。',
   meet4: '列车长在观景车核对了两端的签章，凭证完整。',
   meet5: '列车长在客车确认交接资料的来源，凭证完整。',
   reserve: '列车长会在 04 车等候 35 秒，请安排两人前往。',
@@ -66,6 +78,8 @@ export const missionName = (s) =>
 export const number = (s) => (s.mode === 'tide' ? '03' : s.mode === 'rail' ? '02' : '01')
 export function heading(s) {
   if (s.mode === 'tide') return coastHeading(s)
+  if (frontHandoff(s))
+    return ['01 白狐 / 08 青龙 · 任选一处', s.clue ? '额外证词已收集' : '可选 · 05 车乘客证词']
   let k = objectives(s).filter((k) => !points[k].side)
   const supply = k.map((x) => points[x].label)
   switch (s.stage) {
@@ -74,11 +88,15 @@ export function heading(s) {
     case 4:
       return ['核实两条时间线索  ' + (3 - k.length) + '/2', '分派队员 · 三选二']
     case 1:
-      return ['选择一条酒店入口', '正门 / 礼宾 / 检修通道']
+      return ['选择一条酒店入口', unlockedEntries(s) || '正门 / 礼宾 / 检修通道']
     case 2:
       return [
         s.window ? '前台取证 · ' + Math.ceil(s.window) + ' 秒' : '协作取回前台录音',
-        '一人留守钢琴，一人前往前台',
+        playback(s)
+          ? '自动回放 · 可单人取证'
+          : chime(s)
+            ? (chime(s).active ? '报时中 · 巡逻暂停 ' : '距报时暂停巡逻 ') + chime(s).left + ' 秒'
+            : '一人留守钢琴，一人前往前台',
       ]
     case 5:
       return ['核实原始发言 · 三选一', '签收单 / 证人 / 放映机']
@@ -97,9 +115,14 @@ export function heading(s) {
         '06 车时钟 + 02 或 04 车',
       ]
     case 15: {
+      if (hasRelay(s))
+        return [
+          s.found.relayCafe ? '06 车 · 青龙与墨子接力' : '03 车 · 青龙与白狐接力',
+          s.found.relayCase ? '值班签收 · 无需等开餐' : '已签收 1/2 · 可直接交接',
+        ]
       const d = receivingDesk(s)
       return [
-        '白狐与墨子 · 合并签章',
+        '04 / 05 会合或 03 + 06 接力',
         d.both
           ? '04、05 均可签收 · ' + d.both + ' 秒'
           : '签收台在 0' + d.coach + ' 车　' + (d.held ? '预约 ' : '') + d.remaining + ' 秒',
@@ -140,22 +163,35 @@ export function heading(s) {
   }
 }
 export function briefing(s) {
+  if (frontHandoff(s))
+    return '两枚签章在餐车收齐，白狐就在青龙身旁。她可以凭座位卡把原件交给 01 车的代表，也可以让青龙照原计划去 08 车露台交接。'
+  if (s.stage === 6 && roofEntry(s))
+    return roofEntry(s).text + '三人分别在讲台、记者席和调音台就位，保持三秒，录下喷泉回声。'
+  if (s.stage === 19 && s.stereo)
+    return '南北潮尺与船艉的白浪都对上了。青龙可以直接在桥心冲印，再从转桥把照片传给两岸。也可以沿用灯塔或船上的暗房。'
+  if (s.stage === 20 && s.found.copyHub)
+    return '两张照片从桥心同时出发。青龙守在发片器旁，白狐到北端，墨子到南端。请在南北通桥时稳住 2.5 秒。'
+  if (s.stage === 15 && hasRelay(s))
+    return s.found.relayCase
+      ? '墨子已帮忙联络餐车，白狐和青龙在 03 车随时可以签收。办完后，白狐还可以带原件回 01 车。'
+      : '还差乘务签章。请让青龙与墨子在 06 车交接。'
   if (s.stage === 15 && s.flex)
-    return '两份签章在一秒内办妥。我已经请另一位乘务员带着印鉴到邻车。点 04 或 05 车任一会合点，就能让白狐和墨子一起赶来。'
+    return '两份签章在一秒内办妥。35 秒内，04、05 车都能会合，餐车也能随时值班签收。也可以让青龙到 03 和 06 车分别接力。'
   if (s.mode === 'city' && s.stage === 0)
     return '我是林闻川。有人剪接了中美代表闭门会谈的录音。原件在我手上，酒店还有一份备份。请你们协助核验。便利店外，撑黄伞的是许记者。'
   if (s.mode === 'city' && s.stage === 1)
-    return '时间对上了。可直接避开视野走正门，或由白狐走礼宾通道、墨子走检修通道。入口不同，大堂内的接应方式也会变化。'
+    return '时间对上了。三条入口都能进酒店，广场找到的线索还能派上用场。看金标旁的字，再选一条路。'
   if (s.mode === 'city' && s.stage === 2)
     return (
       routeNames[s.entry] +
       ' · ' +
-      {
-        hotel: '钢琴开启 15 秒取证窗口。',
-        concierge: '已约好接待，入场后 12 秒内巡逻员会与礼宾员交谈。',
-        service: '维修模式把取证窗口延长至 25 秒。',
-      }[s.entry] +
-      '派一人留在钢琴旁，另一人去前台。'
+      (perk(s) ||
+        {
+          hotel: '钢琴开启 15 秒取证窗口。',
+          concierge: '已约好接待，入场后 12 秒内巡逻员会与礼宾员交谈。',
+          service: '维修模式把取证窗口延长至 25 秒。',
+        }[s.entry]) +
+      (playback(s) ? '' : '派一人留在钢琴旁，另一人去前台。')
     )
   return steps[s.stage].intro
 }
@@ -168,6 +204,13 @@ export function allowedCar(s, id, x) {
 }
 export function endText(s) {
   if (s.mode === 'tide') {
+    if (s.found.copyHub)
+      return (
+        (s.clue
+          ? '同一片海 · 两岸都收到了浮标下水的完整画幅。'
+          : '南北同刻 · 两岸收到了同一时间的复拍照片。') +
+        '白狐与墨子同时确认收件。海事馆撤回了返港图注，代表们一起把出航时间写进档案。'
+      )
     if (s.clue && !s.errors && !s.alarms)
       return '同一片海 · 两份原图同时亮起。许晴带来的完整画面里，第一枚联合浮标刚刚入水。双方代表把试验的第一组观测值一同写进了公报。'
     if (s.clue) return '画外的浮标 · 摄影师补全原图，两边一起更正图注。联合试验如期公布。'
@@ -177,6 +220,18 @@ export function endText(s) {
     return '四方印证 · 车票、换班表、采访证与全景底片补全了整夜的时间线。双方代表共同署名澄清，林教授带着原件登上了午夜特快。'
   if (s.mode !== 'rail')
     return '三名队员均已安全撤离。原始录音澄清了峰会前的误会。林教授正携带另一份记录乘坐午夜特快。'
+  if (bothReceipts(s))
+    return (
+      '流动接力 · ' +
+      (s.relayFirst === 'relayCase' ? '从行李车到餐车，' : '从餐车到行李车，') +
+      '青龙亲手收齐两枚签章。' +
+      (s.exit === 'front'
+        ? '白狐凭座位卡回到 01 车，当面把原件交给代表。'
+        : '青龙把原件送到了 08 车。') +
+      (s.clue
+        ? '同行乘客的笔记和两份签章彼此印证，原文赶在抵站前得到确认。'
+        : '还需一份独立证词，才能正式发布。')
+    )
   if (s.clue && !s.errors && !s.alarms)
     return '双份见证 · 原件和速记稿由两位代表共同签收。峰会如期举行，许记者在黎明前澄清了谣言。'
   if (s.clue) return '交叉核实 · 有了同行乘客的独立证词，双方代表接受了复核结果。'

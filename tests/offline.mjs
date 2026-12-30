@@ -1,5 +1,6 @@
 // Exercise the standalone payload with networking already disabled and no
 // persistent origin. Local file navigation is restricted on managed hosts.
+import { waitForScene } from './scene.mjs'
 import { chromium } from 'playwright'
 import { readFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
@@ -18,10 +19,12 @@ try {
   p.on('request', (r) => {
     if (r.url().startsWith('http')) requests.push(r.url().slice(0, 120))
   })
+  p.setDefaultNavigationTimeout(30000)
   p.setDefaultTimeout(8500)
   await p.setContent(html)
   await p.locator('#home-choose').click()
   await p.locator('#start-rail').click()
+  await waitForScene(p)
   await p.locator('[data-do="deploy"]').click()
   await p.locator('#mark-cabin').click()
   await p.keyboard.press('s')
@@ -30,6 +33,7 @@ try {
   await p.locator('[data-do="home"]').click()
   assert.match(await p.locator('.baseFoot').innerText(), /临时存档/)
   await p.locator('#home-resume').click()
+  await waitForScene(p)
   assert.equal(await p.locator('#brief strong').innerText(), '午夜特快')
   await p.locator('#execute').click()
   await p.waitForFunction(() => document.getElementById('timer').innerText === '05:19')
@@ -50,6 +54,7 @@ try {
   await p.locator('[data-dial="leave"]').click()
   await p.locator('#home-choose').click()
   await p.locator('#start-tide').click()
+  await waitForScene(p)
   await p.locator('[data-do=deploy]').click()
   await p.locator('#mark-towerLog').click()
   await p.locator('#mark-exhibit').click()

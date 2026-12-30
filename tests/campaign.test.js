@@ -495,7 +495,7 @@ test('all nine city and four train route combinations can be completed and archi
       assert.ok(express.routes[evidence + '-' + desk])
     }
   }
-  assert.equal(progress('rail', express), '4 / 4')
+  assert.equal(progress('rail', express), '4 / 8')
 })
 test('a lapsed booking reopens the option to call the collecting officer', () => {
   const s = rail()

@@ -1,14 +1,22 @@
 // Ambient tracks only start on user input. Short interface signals are
 // synthesized locally, independently of the time scale of the simulation.
+import { Foley } from './foley.js'
 export class Sound {
   constructor(options) {
     this.options = options
-    this.music = new Audio('assets/under-neon.mp3')
-    this.rain = new Audio('assets/rain.mp3')
+    this.foley = new Foley()
+    const loop = (src) => {
+      const track = new Audio()
+      track.preload = 'none'
+      track.loop = true
+      track.src = src
+      return track
+    }
+    this.music = loop('assets/under-neon.mp3')
+    this.rain = loop('assets/rain.mp3')
     this.street = [this.music, this.rain]
-    this.rail = [new Audio('assets/score.mp3'), new Audio('assets/train.mp3')]
-    this.coast = [new Audio('assets/first-light.mp3'), new Audio('assets/quay.mp3')]
-    for (const track of [...this.street, ...this.rail, ...this.coast]) track.loop = true
+    this.rail = [loop('assets/score.mp3'), loop('assets/train.mp3')]
+    this.coast = [loop('assets/first-light.mp3'), loop('assets/quay.mp3')]
     this.update(false, false)
   }
   scene(mode) {
@@ -42,6 +50,10 @@ export class Sound {
       this.music.pause()
       this.rain.pause()
     }
+  }
+  action(s, view, id) {
+    if (this.options.sound && !document.hidden)
+      this.foley.play(this.context, s, view, id, this.options.effect)
   }
   cue(type = 'tap') {
     let ctx = this.context

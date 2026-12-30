@@ -1,5 +1,7 @@
 // Small orthographic articulated figures. Project joints from local side,
 // forward and height axes; shoulders counter-rotate as the legs swing.
+import { poseFor, spriteFrame } from './poses.js'
+import { paceOf } from './stride.js'
 import { operatives, civilians } from './level.js'
 import { vertices, distance } from './navigation.js'
 
@@ -220,31 +222,9 @@ export function crowd(t) {
   })
 }
 
-// The campaign uses orthographic renders of the articulated cast in
-// art/ensemble.py. Each row holds two poses with eight view angles apiece.
-const dialogueActions = new Set([
-  'contact',
-  'bar',
-  'flower',
-  'interview',
-  'witness',
-  'seal',
-  'passenger',
-  'terrace',
-  'dispatch',
-  'concierge',
-  'phone',
-  'taxi',
-  'wideShot',
-  'towerLog',
-  'shipLog',
-  'copyEast',
-  'copyWest',
-  'signFox',
-  'signMo',
-  'sendBoat',
-])
-export function character(c, a, t, u, state, images) {
+// Original eight-direction miniature cast. One draw path for bodies and
+// water reflections, with a shared footprint at 83% of the source frame.
+export function character(c, a, t, u, state, images, ghost = false) {
   const train = state.mode === 'rail'
   const role = a.guard
     ? 3
@@ -252,46 +232,31 @@ export function character(c, a, t, u, state, images) {
       ? (a.cast ?? [6, 5, 6, 5, 7, 4][a.style ?? 0])
       : a.id
   const agent = role < 3
-  const talk = !!(a.chat || a.handover || a.talking)
-  const crouch = agent && state.team[0].active > 0
-  const task = agent && a.orders[0]
-  let pose = 0
-  if (a.moving) {
-    // Advance the gait by ground distance. A full stride is approximately
-    // three quarters of the operative's height at this camera angle.
-    const phase = ((a.stride || 0) / (train ? 2.2 : 1) / tau) % 1
-    pose = crouch ? 13 + Math.floor(phase * 8) : 1 + Math.floor(phase * 12)
-  } else if (task?.key && !task.path.length && task.work) {
-    pose = (dialogueActions.has(task.key) ? 26 : 22) + (Math.floor(t * 4) % 4)
-  } else if (crouch) pose = 21
-  else if (talk) pose = (agent ? 26 : 13) + (Math.floor(t * 3) % 4)
-  const facing = ((Math.round((a.face * 8) / tau) % 8) + 8) % 8
-  const frame = pose * 8 + facing
+  const pose = poseFor(a, state, agent)
+  const { index, sx, sy, sw, sh } = spriteFrame(role, pose, a.face)
   const w = 62 * u,
     h = (w * 184) / 144
   c.save()
   c.translate(a.x, a.y)
   if (a.fade != null) c.globalAlpha *= a.fade
-  oval(c, 4 * u, 1 * u, 16 * u, 5 * u, '#02060b62')
-  oval(c, 0, 0, 11 * u, 4.2 * u, '#02060ba3')
-  // Short reflections in wet pavement are clipped at the shoes.
+  const wet = !train && ![2, 5, 9].includes(state.stage)
+  const paint = () => c.drawImage(images[index], sx, sy, sw, sh, -w * 0.5, -h * 0.83, w, h)
+  if (ghost) {
+    paint()
+    c.restore()
+    return
+  }
+  // Contact shadows narrow on the airborne frames of a run.
+  const floating = pose >= 30 && pose < 42 && pose % 6 === 3
+  oval(c, 4 * u, u, 16 * u, 5 * u, '#02060b62')
+  oval(c, 0, 0, (floating ? 8 : 11) * u, 4.2 * u, floating ? '#02060b5a' : '#02060ba3')
   if (state.tide) {
     c.save()
     c.globalAlpha *= 0.19
     c.transform(1, 0, -0.55, -0.42, 0, 0)
-    c.drawImage(
-      images[8 + role],
-      (frame % 16) * 144,
-      Math.floor(frame / 16) * 184,
-      144,
-      184,
-      -w * 0.5,
-      -h * 0.83,
-      w,
-      h,
-    )
+    paint()
     c.restore()
-  } else if (!train && ![2, 5, 9].includes(state.stage)) {
+  } else if (wet) {
     c.save()
     c.beginPath()
     for (let j = 0; j < 9; j++)
@@ -299,31 +264,44 @@ export function character(c, a, t, u, state, images) {
     c.clip()
     c.globalAlpha *= 0.24
     c.scale(1, -0.6)
-    c.drawImage(
-      images[8 + role],
-      (frame % 16) * 144,
-      Math.floor(frame / 16) * 184,
-      144,
-      184,
-      -w * 0.5,
-      -h * 0.83,
-      w,
-      h,
-    )
+    paint()
     c.restore()
+    const age = (state.tick - a.stepAt) / 8
+    if (agent && age >= 0 && age < 1) {
+      c.save()
+      c.globalAlpha *= (1 - age) * 0.68
+      const run = paceOf(a) === 2
+      const dist = age * (run ? 28 : 17)
+      const side = Math.floor(a.stride / Math.PI) % 2 === 0 ? 3 : -3
+      c.translate(
+        -Math.cos(a.face) * dist - side * Math.sin(a.face),
+        -Math.sin(a.face) * dist + side * Math.cos(a.face),
+      )
+      const r = (run ? 16 : 9) * age + 1
+      oval(c, 0, 0, r, r * 0.42, null, '#aeedff', 1.2 * u)
+      if (run)
+        for (let i = 0; i < 5; i++) {
+          const angle = i * 2.44
+          oval(
+            c,
+            Math.cos(angle) * r,
+            Math.sin(angle) * 0.45 * r - 6 * Math.sin(age * Math.PI),
+            1,
+            1.5,
+            '#c5f5ff',
+          )
+        }
+      c.restore()
+    }
   }
-  // Ground contact stays fixed when zooming and when the active pose changes.
-  c.drawImage(
-    images[8 + role],
-    (frame % 16) * 144,
-    Math.floor(frame / 16) * 184,
-    144,
-    184,
-    -w * 0.5,
-    -h * 0.83,
-    w,
-    h,
-  )
+  paint()
+  if (
+    pose === 65 &&
+    ((state.sync > 1.79 && state.sync < 1.96) ||
+      (a.orders[0]?.key === 'camera' && a.orders[0].work > 2.3 && a.orders[0].work < 2.45))
+  ) {
+    glow(c, 18 * u * Math.cos(a.face), u * (9 * Math.sin(a.face) - 49), 25 * u, '#edfaff')
+  }
   if (a.umbrella) umbrella(c, a.umbrella, 1 * u, -52 * u, 18 * u)
   c.restore()
 }

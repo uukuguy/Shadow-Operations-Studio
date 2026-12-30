@@ -1,5 +1,6 @@
 // Run the exact single-file build against a loopback HTTP origin so Chromium
 // can exercise it even on managed machines that disallow file:// navigation.
+import { waitForScene } from './scene.mjs'
 import { chromium } from 'playwright'
 import { createServer } from 'node:http'
 import { readFile, writeFile, mkdir } from 'node:fs/promises'
@@ -28,6 +29,7 @@ try {
   const p = await browser.newPage({ viewport: { width: 1440, height: 900 } })
   p.on('pageerror', (e) => errors.push(e.message))
   p.on('request', (req) => requests.push(req.url().slice(0, 100)))
+  p.setDefaultNavigationTimeout(30000)
   p.setDefaultTimeout(4000)
   const start = new Date('2026-01-01T00:00:00Z')
   await p.clock.install({ time: start })
@@ -90,6 +92,7 @@ try {
   await p.locator('#boot').waitFor({ state: 'hidden' })
   await click('home-choose')
   await click('start-classic')
+  await waitForScene(p)
   await tick(800)
   await shot('opening')
   await click('pause')

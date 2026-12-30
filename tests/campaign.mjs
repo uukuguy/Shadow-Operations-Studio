@@ -1,5 +1,6 @@
 // Run the exact single-file build against a loopback HTTP origin so Chromium
 // can exercise it even on managed machines that disallow file:// navigation.
+import { waitForScene } from './scene.mjs'
 import { chromium } from 'playwright'
 import { createServer } from 'node:http'
 import { readFile, writeFile, mkdir } from 'node:fs/promises'
@@ -37,6 +38,7 @@ const p = await browser.newPage({ viewport, hasTouch: touch })
 try {
   p.on('pageerror', (e) => errors.push(e.message))
   p.on('request', (req) => requests.push(req.url().slice(0, 100)))
+  p.setDefaultNavigationTimeout(30000)
   p.setDefaultTimeout(6500)
   const start = new Date('2026-01-01T00:00:00Z')
   await p.clock.install({ time: start })
@@ -94,6 +96,7 @@ try {
   }
   await shot('campaign')
   await click('home-campaign')
+  await waitForScene(p)
   await tick(300)
   await launch()
   if (!touch) {
@@ -145,6 +148,7 @@ try {
   await act('home')
   await tick(200)
   await click('home-resume')
+  await waitForScene(p)
   await tick(750)
   assert.equal(await p.locator('.member.selected').count(), 2)
   assert.ok(await visible('compare'))
@@ -242,6 +246,7 @@ try {
   assert.equal(await p.locator('.big').innerText(), 'S')
   assert.ok((await p.locator('#panel').innerText()).includes('四方印证'))
   await act('next')
+  await waitForScene(p)
   await launch()
   await shot('sleeper')
   if (touch) await click('routeInfo')
@@ -332,7 +337,7 @@ try {
   assert.match(await p.locator('.routeTable td.current').innerText(), /1000/)
   await shot('routes')
   await p.locator('#archiveList').selectOption('1')
-  assert.equal(await p.locator('.routeTable td').count(), 4)
+  assert.equal(await p.locator('.routeTable td').count(), 8)
   assert.match(await p.locator('.report').innerText(), /双份见证/)
   await p.locator('[data-cmd=photo2]')[method]()
   await tick(210)
@@ -348,6 +353,7 @@ try {
   else await key('Escape')
   await click('home-challenge')
   await click('start-rail')
+  await waitForScene(p)
   assert.match(await p.locator('.cueLine').innerText(), /专家/)
   await launch()
   assert.equal(await p.locator('#timer').innerText(), '03:30')
@@ -355,6 +361,7 @@ try {
   else await key('Escape')
   await act('home')
   await click('home-campaign')
+  await waitForScene(p)
   assert.match(await p.locator('.cueLine').innerText(), /档案 02/)
   assert.deepEqual(requests, [url])
   assert.deepEqual(errors, [])

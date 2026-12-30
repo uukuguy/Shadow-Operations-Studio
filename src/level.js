@@ -1,3 +1,4 @@
+import { hasRelay, frontHandoff } from './connections.js'
 import { tidePatrols } from './tide.js'
 import { coastSteps, coastPoints, coastGoals } from './coast.js'
 import { CAR, coach, railPatrols } from './rail.js'
@@ -348,8 +349,11 @@ Object.assign(points, {
   seal: { ...coach(1, 874, 565), label: '会议签章', time: 2.2, who: 1 },
   meet4: { ...coach(4, 789, 574), label: '观景车会合', time: 2, paired: true, desk: 4 },
   meet5: { ...coach(5, 440, 518), label: '客车会合', time: 2, paired: true, desk: 5 },
+  relayCafe: { ...coach(3, 873, 547), label: '餐车接力', time: 1.8, relay: 1 },
+  relayCase: { ...coach(6, 820, 564), label: '行李车接力', time: 1.8, relay: 2 },
   reserve: { ...coach(4, 1265, 569), label: '预约列车长', time: 2.4, who: 0, side: true },
   terrace: { who: 0, ...coach(8, 1242, 567), label: '交接原件', time: 2.5 },
+  frontDesk: { who: 1, ...coach(1, 748, 568), label: '会议车递交', time: 2.5 },
 })
 steps[4] = {
   name: '广场校时',
@@ -417,9 +421,9 @@ steps[12] = {
 steps[15] = {
   name: '流动签收台',
   area: '午夜特快',
-  hint: '两名队员在同一车厢交换签章',
+  hint: '会合签收或由青龙分头收齐两枚签章',
   intro:
-    '白狐与墨子分别持有一份签章，两人须在我面前合并凭证。我在隧道和跨海大桥期间值守 04 车，其他时间在 05 车。青龙也可以提前预约我在 04 车等候。',
+    '白狐与墨子各持一份签章。两人可以在 04 或 05 车找我会合。赶不上值班时段，就派青龙分别去 03 和 06 车，找两人签收。',
 }
 steps[13] = {
   name: '抵站之前',
@@ -446,8 +450,8 @@ export function objectives(s) {
     11: ['witness', 'bar', 'passenger'],
     14: ['fixture', 'bulletin', 'window', 'passenger'],
     12: ['seal', 'dispatch', 'passenger'],
-    15: ['meet4', 'meet5', 'reserve', 'passenger'],
-    13: ['terrace', 'passenger'],
+    15: [...(hasRelay(s) ? [] : ['meet4', 'meet5', 'reserve']), 'relayCafe', 'relayCase', 'passenger'],
+    13: [...(frontHandoff(s) ? ['frontDesk'] : []), 'terrace', 'passenger'],
   }[s.stage]
   return list.filter((k) => !s.found[k] && !(s.clue && k === 'clue'))
 }

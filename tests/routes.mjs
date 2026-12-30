@@ -2,12 +2,13 @@
 // Choose legal plans using the same timeline as the player, then actually
 // execute those orders and compare exact scene times and receipts.
 import assert from 'node:assert/strict'
-import { initial, step, order, launch, answer, report, DT } from '../src/simulation.js'
+import { initial, step, launch, answer, report, DT } from '../src/simulation.js'
+import { direct } from '../src/orders.js'
 import { points } from '../src/level.js'
 import { nav } from '../src/navigation.js'
 import { registration, shoreKeys } from '../src/coast.js'
 import { takePlan, restorePlan, timeline } from '../src/planning.js'
-import { bookBridge, reroute } from '../src/tide.js'
+import { bookBridge, reroute, rushBridge } from '../src/tide.js'
 import { progress, record } from '../src/archive.js'
 
 function selectPlan(s) {
@@ -28,6 +29,8 @@ function selectPlan(s) {
   const options = [draft]
   const held = structuredClone(s)
   if (bookBridge(held)) options.push(takePlan(held, abilities))
+  const turning = structuredClone(s)
+  if (rushBridge(turning)) options.push(takePlan(turning, abilities))
   if ([17, 19, 20].includes(s.stage)) {
     const deck = structuredClone(s)
     for (const a of deck.team) assert.ok(reroute(deck, a, nav(s.stage), 'deck'))
@@ -46,7 +49,8 @@ function selectPlan(s) {
 function play(omit, hard, file, east, north) {
   const s = initial(hard, 'tide', file)
   s.began = 0
-  const job = (k, id = points[k].who) => assert.ok(order(s, id, null, k), k)
+  const job = (k, id = points[k].who) =>
+    assert.ok(direct(s, points[k].relay ? [0, points[k].relay] : [id], null, k).ok, k)
   function go() {
     const start = s.tick,
       stage = s.stage
@@ -73,6 +77,7 @@ function play(omit, hard, file, east, north) {
   job('wideShot', 0)
   go()
   job('cameraDeck')
+  if (north === 'both') job('gaugeSouth')
   job(north ? 'gaugeNorth' : 'gaugeSouth')
   go()
   assert.equal(s.puzzle, 'lens')
@@ -82,13 +87,19 @@ function play(omit, hard, file, east, north) {
     while (s.print[axis] !== target[axis]) s.print[axis] += Math.sign(target[axis] - s.print[axis])
   }
   assert.ok(answer(s, 2))
-  const k = east ? 'copyEast' : 'copyWest'
+  assert.equal(s.stereo, north === 'both')
+  const k = east === null ? 'copyHub' : east ? 'copyEast' : 'copyWest'
   job(k, 0)
-  job(k, points[k].relay)
   if (!s.clue) job('wideShot', east ? 1 : 2)
   go()
-  job('sendBoat')
-  job(east ? 'signMo' : 'signFox')
+  if (east === null) {
+    job('transmit')
+    job('collectNorth')
+    job('collectSouth')
+  } else {
+    job('sendBoat')
+    job(east ? 'signMo' : 'signFox')
+  }
   go()
   assert.ok(s.clue)
   assert.equal(s.end, 'won')
@@ -100,8 +111,8 @@ for (const hard of [false, true]) {
   let journal = {}
   for (const omit of shoreKeys)
     for (let file = 0; file < 12; file++) {
-      for (const east of [false, true])
-        for (const north of [false, true]) {
+      for (const east of [false, true, null])
+        for (const north of east === null ? ['both'] : [false, true, 'both']) {
           try {
             const result = play(omit, hard, file, east, north)
             journal = record(result, journal, report(result, 0), result.tick * DT)
@@ -112,9 +123,9 @@ for (const hard of [false, true]) {
           }
         }
     }
-  assert.equal(progress('tide', journal), '6 / 6')
+  assert.equal(progress('tide', journal), '9 / 9')
   assert.equal(journal.logs.length, 12)
-  assert.equal(journal.clears, 144)
+  assert.equal(journal.clears, 252)
 }
 console.log(
   'PASS:',

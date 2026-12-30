@@ -1,3 +1,15 @@
+import { paces, paceOf, besideWalker, noiseRadius, distant, cycleLength } from './stride.js'
+import { signalReady } from './signals.js'
+import { workAngle } from './gestures.js'
+import {
+  afterHours,
+  playback,
+  chime,
+  reception,
+  bothReceipts,
+  mastery,
+  roofEntry,
+} from './connections.js'
 import {
   advanceBridge,
   bridgeClock,
@@ -39,14 +51,14 @@ const countDown = (t) => (t <= DT + 1e-8 ? 0 : t - DT)
 function turn(a, angle, radians) {
   a.face += clamp(angleDelta(a.face, angle), -radians * DT, radians * DT)
 }
-function walk(a, p, speed) {
+function walk(a, p, speed, pace = 0) {
   const d = distance(a, p),
     n = Math.min(d, speed * DT)
   if (d > 0) {
     turn(a, direction(a, p), a.guard ? 3.6 : 12)
     a.x += ((p.x - a.x) * n) / d
     a.y += ((p.y - a.y) * n) / d
-    a.stride += n / 6
+    a.stride += n / (a.guard ? 6 : cycleLength(pace))
     a.moving = true
   }
   return n >= d
@@ -202,7 +214,8 @@ export function order(s, id, p, key = null, append = false) {
   const dest = key ? where(points[key]) : s.tide && distance(p, hub) < 66 ? where(hub) : map.nearest(p)
   if (key && points[key].relay) {
     if (id !== 0 && id !== points[key].relay) return false
-    dest.y += id === 0 ? -26 : 26
+    if (s.mode === 'rail') dest.x += id === 0 ? -47 : 47
+    else dest.y += id === 0 ? -26 : 26
   }
   if (key && points[key].paired) {
     if (id === 0) return false
@@ -213,9 +226,17 @@ export function order(s, id, p, key = null, append = false) {
     allowedCar(s, id, dest.x) &&
     (s.tide ? tidePath(s, a, map, start, dest) : map.path(start, dest))
   if (!path || (append && a.orders.length >= 10)) return false
+  // There is one original. Rerouting it must retain the other agent's
+  // earlier waypoints (e.g. a stop for testimony), even in append mode.
+  if (key === 'frontDesk' || key === 'terrace') {
+    const other = s.team[1 - id]
+    const index = other.orders.findIndex((o) => o.key === 'frontDesk' || o.key === 'terrace')
+    if (index === 0) clearOrders(other)
+    else if (index > 0) other.orders.length = index
+  }
   if (!append) a.orders = []
   if (boarded) path.unshift(boarded)
-  a.orders.push({ dest, path, key, work: 0 })
+  a.orders.push({ dest, path, key, work: 0, pace: a.pace || 0 })
   return true
 }
 export function cast(s, id, target) {
@@ -277,6 +298,31 @@ export function launch(s, plans) {
   }
   return missed
 }
+// A fast footfall draws nearby patrols to that position once. It never
+// follows an invisible actor through walls, between cars, or over water.
+function hear(s, a) {
+  if (s.team[0].active || (a.id === 1 && a.active) || paceOf(a) !== 2) return
+  for (let g of s.guards) {
+    if (
+      g.heard ||
+      g.concern ||
+      g.investigate ||
+      g.handover ||
+      g.chat ||
+      !g.range ||
+      distance(g, a) > noiseRadius(s) ||
+      !nav(s.stage).clear(g, a, false)
+    )
+      continue
+    g.returnTo ||= where(g)
+    g.detour = [where(a)]
+    g.wait = 0
+    g.search = 0
+    g.investigate = 2.2
+    g.heard = 4
+    a.heardAt = s.tick
+  }
+}
 function guardStep(s, g) {
   g.moving = false
   if (s.mode !== 'classic') {
@@ -286,9 +332,12 @@ function guardStep(s, g) {
       g.baseRange *
       (s.found.pressPass || s.found.shipLog ? 0.84 : 1) *
       (dim ? 0.45 : clock?.tunnel ? 0.5 : clock?.stop ? 0.72 : 1)
+    if (g.heard) g.heard = countDown(g.heard)
     g.chat = countDown(g.chat)
     g.handover = !clock && (s.stageTick / 30 + g.index * 9) % 48 > (s.found.stationLog ? 39 : 43)
-    if (g.chat || g.handover) {
+    if (s.stage === 2) g.chime = !!chime(s)?.active
+    if (g.chat || g.handover || g.chime) {
+      if (g.chime) turn(g, direction(g, points.elevator), 3)
       if (g.look && g.chat) turn(g, direction(g, g.look), 3)
       g.range = 0
       return
@@ -350,7 +399,17 @@ function observe(s, a) {
     watcher = null
   for (let g of s.guards) {
     if (!sees(s, g, a)) continue
-    const amount = 1.3 - (0.64 * distance(a, g)) / g.range
+    const d = distance(a, g)
+    const gait = a.moving ? paceOf(a) : 0
+    const exposure =
+      d > distant(s) && besideWalker(s, a)
+        ? 0
+        : gait === 1 && d > distant(s)
+          ? 0.4
+          : gait === 2 && !s.team[0].active
+            ? 1.2
+            : 1
+    const amount = (1.3 - (0.64 * d) / g.range) * exposure
     if (amount > level) {
       level = amount
       watcher = g
@@ -399,8 +458,12 @@ function advance(s) {
   } else if (s.stage >= 2 || s.mode === 'city') {
     s.guards = makeGuards(s.stage, s.mode === 'classic' ? 0 : s.edition)
     s.team = deploy(s.stage, s.mode)
+    if (s.stage === 6 && roofEntry(s)) {
+      const { id, x, y, face } = roofEntry(s)
+      Object.assign(s.team[id], { x, y, face, cover: { x, y } })
+    }
     if (s.stage === 3 && s.found.cabSlip) for (const g of s.guards.slice(2, 6)) g.chat = 10
-    if (s.stage === 2 && s.entry === 'concierge') for (let g of s.guards) g.chat = 12
+    if (s.stage === 2 && s.entry === 'concierge') for (let g of s.guards) g.chat = reception(s)
     s.shield = null
     s.lure = null
     s.window = 0
@@ -447,8 +510,8 @@ function solveTask(s, a, k) {
   }
   if (s.mode === 'rail') {
     a.cover = where(a)
-    if (k === 'terrace') {
-      s.exit = 'rail'
+    if (k === 'terrace' || k === 'frontDesk') {
+      s.exit = k === 'frontDesk' ? 'front' : 'rail'
       s.end = 'won'
       s.events.push({ type: 'won' })
       return
@@ -457,6 +520,21 @@ function solveTask(s, a, k) {
     if (k === 'passenger') s.clue = true
     if (k === 'bulletin' || k === 'window') s.proofSource ??= k
     if (k === 'reserve') s.reservation = 35
+    if (points[k].relay) {
+      s.events.push({ type: 'evidence', key: k })
+      if (!bothReceipts(s)) {
+        s.relayFirst = k
+        // The window witness can escort the runner through both central
+        // cars. Starting from luggage instead calls ahead to the café.
+        if (k === 'relayCafe' && s.proofSource === 'window')
+          for (const g of s.guards) if ([3, 4].includes(carOf(g.x))) g.chat = Math.max(g.chat, 15)
+        return
+      }
+      s.flex = 0
+      s.reservation = 0
+      advance(s)
+      return
+    }
     if (points[k].paired) {
       s.flex = 0
       s.reservation = 0
@@ -486,6 +564,7 @@ function solveTask(s, a, k) {
     else if (stationKeys.filter((x) => s.found[x]).length >= 2) s.puzzle = 'time'
   } else {
     if (s.stage === 1) s.entry = k
+    if (k === 'tape' && playback(s) && a.id === s.operator) s.soloTape = true
     advance(s)
   }
   if (s.puzzle) s.events.push({ type: 'puzzle' })
@@ -497,14 +576,20 @@ function interact(s, a, o, onTask) {
     a.orders.shift()
     return
   }
-  if (k === 'tape' && (!s.window || s.operator === a.id)) {
+  turn(a, workAngle(s, a, k), 10)
+  if (k === 'tape' && (!s.window || (s.operator === a.id && !playback(s)))) {
     o.work = 0
     return
   }
   if (points[k].relay) {
     a.cover = where(a)
     const partner = s.team[points[k].relay - a.id]
-    if (partner.orders[0]?.key !== k || partner.orders[0].path.length || partner.delay > 0) {
+    if (
+      partner.orders[0]?.key !== k ||
+      partner.orders[0].path.length ||
+      partner.orders[0].signal ||
+      partner.delay > 0
+    ) {
       o.work = 0
       return
     }
@@ -515,6 +600,7 @@ function interact(s, a, o, onTask) {
     if (
       partner?.key !== k ||
       partner.path.length ||
+      partner.signal ||
       s.team[3 - a.id].delay > 0 ||
       (!s.flex && receivingDesk(s).coach !== points[k].desk)
     ) {
@@ -537,7 +623,7 @@ function interact(s, a, o, onTask) {
     a.cover = where(a)
     return
   }
-  if (k === 'bar' && !railClock(s).dining) {
+  if ((k === 'bar' || (k === 'relayCafe' && !afterHours(s))) && !railClock(s).dining) {
     a.cover = where(a)
     return
   }
@@ -548,6 +634,12 @@ function interact(s, a, o, onTask) {
   o.work += DT * (s.team[1].boosts[2] ? 2 : 1)
   if (o.work + 1e-7 < points[k].time) return
   onTask?.(a.id, o)
+  if (points[k].relay) {
+    const partner = s.team[points[k].relay - a.id]
+    partner.orders.shift()
+    partner.lastJob = { key: k, tick: s.tick }
+  }
+  a.lastJob = { key: k, tick: s.tick }
   a.orders.shift()
   if (s.mode !== 'classic' && k !== 'piano' && k !== 'tape') a.cover = where(a)
   if (k === 'piano') {
@@ -607,7 +699,7 @@ export function step(s, onTask) {
   s.stageTick++
   s.spray = countDown(s.spray)
   if (s.window > 0) {
-    s.window = distance(s.team[s.operator], points.piano) > 26 ? 0 : countDown(s.window)
+    s.window = !playback(s) && distance(s.team[s.operator], points.piano) > 26 ? 0 : countDown(s.window)
     if (!s.window) s.events.push({ type: 'expire' })
   }
   for (let g of s.guards) guardStep(s, g)
@@ -624,8 +716,17 @@ export function step(s, onTask) {
     else if (a.delay > 0) a.delay = countDown(a.delay)
     else if (a.orders.length) {
       const o = a.orders[0]
+      if (o.signal && signalReady(s, o)) delete o.signal
+      if (o.signal) {
+        // Keep observing this operative while waiting, even if out in the open.
+        observe(s, a)
+        if (s.end) return
+        continue
+      }
       if (o.path[0]?.from != null) cross(s, a, o)
       else if (o.path.length) {
+        const pace = paceOf(a),
+          before = a.stride
         if (
           walk(
             a,
@@ -633,16 +734,31 @@ export function step(s, onTask) {
             (s.team[0].active > 0 ? 85 : 105) *
               (a.id === 1 ? 1.06 : 1) *
               (s.mode === 'rail' ? 2.15 : 1) *
-              (s.team[0].boosts[0] ? 1.45 : 1),
+              (s.team[0].boosts[0] ? 1.45 : 1) *
+              paces[pace].speed,
+            pace,
           )
         )
           o.path.shift()
+        const step = Math.PI * (s.mode === 'rail' ? 2.2 : 1)
+        if (Math.floor(before / step) !== Math.floor(a.stride / step)) {
+          a.stepAt = s.tick
+          if (pace === 2) hear(s, a)
+        }
       } else {
         const before = s.stage
         interact(s, a, o, onTask)
         if (s.stage !== before || s.end || s.puzzle) return
       }
     }
+    // Keep the instant of leaving the bench in the simulation snapshot.
+    // A rewind or paused forecast must show the same stage of standing up.
+    if (
+      s.stage === 2 &&
+      a.lastJob?.key === 'piano' &&
+      (!s.window || s.operator !== a.id || playback(s) || a.moving)
+    )
+      a.lastJob.riseAt ??= s.tick
     if (!a.gone) {
       observe(s, a)
       if (s.end) return
@@ -698,6 +814,8 @@ export function report(s, rewinds) {
     ['争分夺秒', (s.tick - (s.began || 0)) * DT <= par],
   ]
   if (s.mode === 'rail') achievements.push(['同秒双签', !!s.parallel])
+  const special = mastery(s)
+  if (special) achievements.push(special)
   const total = clamp(
     750 +
       (s.clue ? 150 : 0) +
@@ -739,5 +857,5 @@ export function simulatePlan(source, plans, seconds = 12) {
       break
     }
   }
-  return { frames, alarmAt, end, missed }
+  return { frames, alarmAt, end, missed, until: (state.tick - source.tick) * DT }
 }

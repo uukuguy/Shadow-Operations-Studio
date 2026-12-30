@@ -1,4 +1,5 @@
 // Run against the development server to detect overlapping HUD interactions.
+import { waitForScene } from './scene.mjs'
 import { chromium } from 'playwright'
 import { mkdir } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
@@ -16,6 +17,7 @@ try {
   await page.waitForSelector('#boot', { state: 'hidden', timeout: 5000 })
   await page.tap('#home-choose')
   await page.tap('#start-classic')
+  await waitForScene(page)
   for (const [width, height] of [
     [1440, 900],
     [1280, 720],

@@ -1,4 +1,4 @@
-import { bridgeClock, bookBridge, reroute, quayNames } from './tide.js'
+import { bridgeClock, bookBridge, rushBridge, leaving, reroute, quayNames } from './tide.js'
 import { operatives, points } from './level.js'
 import { nav } from './navigation.js'
 import { takePlan } from './planning.js'
@@ -30,13 +30,15 @@ export function tideChart(s) {
 }
 export function bridgePanel(s, abilities, dialog, apply) {
   const branch = structuredClone(s)
+  function adjust(action) {
+    if (!action(branch)) return
+    for (const a of branch.team)
+      if (!a.route || a.route === 'auto') reroute(branch, a, nav(s.stage), 'auto')
+    paint()
+  }
   const actions = {
-    book: () => {
-      bookBridge(branch)
-      for (const a of branch.team)
-        if (!a.route || a.route === 'auto') reroute(branch, a, nav(s.stage), 'auto')
-      paint()
-    },
+    book: () => adjust(bookBridge),
+    rush: () => adjust(rushBridge),
     dispatch: () => apply(takePlan(branch, abilities)),
   }
   const lanes = branch.team
@@ -65,9 +67,9 @@ export function bridgePanel(s, abilities, dialog, apply) {
  <div id="railChart"></div>
  <div class="seekRail"><input type="range" min="0" value="0" id="tideSeek" aria-label="预览桥向与潮汐"><div><span>现在</span><span id="tideLimit"></span></div></div>
  <div class="receipt" id="pierClock"></div>
- <button class="wide" data-do="book"></button></div>
+ <div class="bridgeActions"><button data-do="book"></button><button data-do="rush"></button></div></div>
  <section>${lanes}
- <p class="muted">停靠 8 秒，转向 4 秒。在桥上可随桥转动。延时让当前桥向多停 8 秒。自动会比较等待与绕行，桥心任务必须上桥。</p></section>
+ <p class="muted">停靠 8 秒，转向 4 秒。消耗一次调度，可多停 8 秒或立即转向。队员下桥期间不能抢转。桥上按固定速度通行。</p></section>
  </div>
  <div class="row"><button data-do="close">放弃修改</button><button class="primary" data-do="dispatch">应用调度</button></div>`,
     actions,
@@ -97,18 +99,24 @@ export function bridgePanel(s, abilities, dialog, apply) {
     preview()
     const b = moments[0],
       h = branch.tide
-    el('pierTokens').textContent = '可延时 ' + (h.tokens - Number(h.booked)) + ' 次'
+    el('pierTokens').textContent = '可调度 ' + (h.tokens - Number(!!(h.booked || h.rush))) + ' 次'
     const book = document.querySelector('#pier [data-do=book]')
-    book.disabled = !!h.locked || !h.tokens || b.turn
+    const rush = document.querySelector('#pier [data-do=rush]')
+    book.disabled = !!h.locked || !h.tokens || (b.turn && !h.rush)
+    rush.disabled = book.disabled || leaving(branch)
+    rush.textContent = h.rush ? '取消抢转' : leaving(branch) ? '队员下桥中' : '立即转向'
+    rush.classList.toggle('active', !!h.rush)
+    rush.setAttribute('aria-pressed', String(!!h.rush))
+    book.setAttribute('aria-pressed', String(h.booked))
     book.textContent = h.booked
       ? '取消延时'
       : h.locked
         ? '延时剩余 ' + b.locked + ' 秒'
-        : b.turn
+        : b.turn && !h.rush
           ? '靠岸后可延时'
           : !h.tokens
-            ? '延时次数已用完'
-            : '当前桥向延时 8 秒'
+            ? '调度已用完'
+            : '延时 8 秒'
     book.classList.toggle('active', h.booked)
     for (const a of branch.team) {
       const row = el('via' + a.id)

@@ -33,7 +33,7 @@
           </svg>
         </button>
       </div>
-      <div class="baseFoot"><span>V 3.0.0</span><i></i><button data-cmd="credits">制作人员</button></div>
+      <div class="baseFoot"><span>V 4.0.0</span><i></i><button data-cmd="credits">制作人员</button></div>
       <div class="where"><span></span>海港市　·　22:40　/　小雨</div>
     </section>
     <main id="game">
@@ -98,6 +98,19 @@
     </main>
     <section id="training" aria-label="潮汐棋局" hidden></section>
     <dialog id="panel"></dialog>
+    <dialog id="sceneLoad" aria-labelledby="sceneName">
+      <div class="eyebrow"><i class="stripes"></i><b></b></div>
+      <h2 id="sceneName" tabindex="-1" autofocus></h2>
+      <div class="loadMeter">
+        <progress aria-label="场景载入进度"></progress>
+        <output></output>
+      </div>
+      <p role="status"></p>
+      <div class="row">
+        <button id="leaveScene">返回</button>
+        <button class="primary" id="retryScene" hidden>重新载入</button>
+      </div>
+    </dialog>
     <script type="module" src="src/main.js"></script>
   </body>
 </html>

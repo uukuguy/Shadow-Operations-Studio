@@ -1,6 +1,17 @@
+import { signals } from './signals.js'
+import { paceOf, noiseRadius, besideWalker, canopy, draftPace } from './stride.js'
+import { afterHours, chime, playback } from './connections.js'
+import { delivery } from './coast.js'
 import { marina, coastSky, bridgeRadar, chartFrame } from './marina.js'
-import { routeLine, rideLabel } from './tide.js'
-import { trainScene, animateCity, inhabitants, foreground, clipForeground } from './scenery.js'
+import { routeLine, rideLabel, onBoard, bridgeClock } from './tide.js'
+import {
+  trainScene,
+  animateCity,
+  inhabitants,
+  foreground,
+  clipForeground,
+  underRoof,
+} from './scenery.js'
 import { CAR, carOf, LENGTH, railClock, receivingDesk } from './rail.js'
 import {
   atHotel,
@@ -102,7 +113,7 @@ function ring(c, p, col, active, t, scale) {
 }
 function teamLabel(c, a, u, selected, col) {
   c.save()
-  c.translate(a.x, a.y - 64 * u)
+  c.translate(a.x, a.y)
   c.scale(u, u)
   if (a.risk > 0) {
     const width = 38
@@ -125,6 +136,71 @@ function teamLabel(c, a, u, selected, col) {
   text(c, 0, -12, '' + (a.id + 1), 14, selected ? '#001d20' : col)
   down(c, 0, 4, 6, col)
   c.restore()
+}
+// Ease team-mates into parallel lanes at a shared footprint. These are
+// drawing offsets only; waypoint, vision, cover and route timing stay exact.
+export function spaceTeam(s, u) {
+  const team = s.team.filter((a) => !a.gone)
+  if (s.mode === 'classic') return team
+  const angle = s.tide ? bridgeClock(s).rotation : 0
+  return team.map((a) => {
+    let offset = 0
+    for (const b of team)
+      if (a !== b) {
+        const f = Math.max(0, 1 - distance(a, b) / (39 * u))
+        offset += Math.sign(a.id - b.id) * f * f * (3 - 2 * f) * 13 * u
+      }
+    // Step in far enough to put the offered envelope over the other
+    // member's clipboard, then part before the next leg. The signing table
+    // anchors both people so the identity of the first arrival is irrelevant.
+    const job = a.orders[0]
+    const table = points[job?.key]
+    if (job?.work > 0 && (table?.relay || table?.paired)) {
+      const f = job.work / table.time
+      const w = clamp(Math.min(f / 0.34, (1 - f) / 0.18), 0, 1)
+      const k = w * w * (3 - 2 * w)
+      const side = a.id === (table.paired ? 1 : 0) ? -1 : 1
+      const x = table.x + side * (s.tide ? 16 : 20.5) * u
+      const y = table.y + side * (s.tide ? 9 : 1.5) * u
+      const angle = s.tide ? Math.PI / 4 : 0
+      return {
+        ...a,
+        x: a.x + (x - a.x) * k,
+        y: a.y + (y - a.y) * k,
+        face: k > 0.43 ? angle + (side > 0 ? Math.PI : 0) : a.face,
+      }
+    }
+    // The collision-free approach point is at the edge of the piano
+    // rug. Slide into the painted stool over the final step, then back
+    // out as the operative stands up. Preserve V1–V3 approach coordinates.
+    if (s.stage === 2) {
+      const approach = a.orders[0]?.key === 'piano'
+      const atKeys = s.window && s.operator === a.id && !playback(s)
+      const riseAt = a.lastJob?.key === 'piano' && !approach ? a.lastJob.riseAt : null
+      const rise = riseAt == null ? null : clamp((s.tick - riseAt) / 12, 0, 1)
+      const t =
+        rise != null
+          ? 1 - rise
+          : approach || atKeys
+            ? clamp(1 - distance(a, points.piano) / 70, 0, 1)
+            : 0
+      const blend = t * t * (3 - 2 * t)
+      if (blend)
+        return {
+          ...a,
+          x: a.x - 14 * blend,
+          y: a.y - 40 * blend,
+          bench: blend,
+          rise,
+          face: rise != null && rise < 0.36 ? (5 * Math.PI) / 4 : a.face,
+        }
+    }
+    if (!offset) return a
+    const deck = onBoard(a)
+    const x = deck ? Math.cos(angle) : 1
+    const y = deck?.phase ? 0.64 * Math.sin(angle) : 0.26
+    return { ...a, x: a.x + x * offset, y: a.y + y * offset }
+  })
 }
 export class View {
   constructor(canvas, mini, images) {
@@ -205,7 +281,7 @@ export class View {
         this.y = p.y
         this.update()
         this.target = null
-      } else if (distance(this, p) < 0.5) this.target = null
+      } else if (distance(this, p) < 0.5 && Math.abs(this.z - p.z) < 0.001) this.target = null
     }
     const { c, k, ratio } = this,
       t = s.tick * DT,
@@ -262,7 +338,7 @@ export class View {
         glow(c, x, y, r, col)
       }
       c.restore()
-      if (s.mode === 'city') animateCity(c, s, t)
+      if (s.mode === 'city') animateCity(c, s, t, this.images[22])
     }
     if (ui.intel) {
       c.fillStyle = '#011e31ad'
@@ -280,7 +356,7 @@ export class View {
     c.save()
     const front = ui.intel ? [] : foreground(s)
     clipForeground(c, front)
-    if (!ui.intel && !train && !plaza && !roof && !s.tide) {
+    if (!ui.intel && s.mode === 'classic') {
       c.beginPath()
       c.rect(0, 0, W, H)
       for (const poly of silhouettes[+hotel]) {
@@ -320,23 +396,86 @@ export class View {
     if (s.shield) oval(c, s.shield.x, s.shield.y, 135, 135, '#57fff41c', '#6ff3df', 2 / k)
     if (s.team[1].boosts[1]) oval(c, s.team[1].x, s.team[1].y, 260, 260, '#fba9ce14', '#fba9ce', 1 / k)
     const people = s.mode === 'classic' ? (hotel ? [] : crowd(t)) : inhabitants(s, t)
+    if (plaza && (ui.intel || ui.selected.some((i) => draftPace(s.team[i]) === 1))) {
+      c.save()
+      c.setLineDash([4 / k, 6 / k])
+      for (const p of people)
+        if (p.umbrella && p.fade >= 0.65)
+          oval(c, p.x, p.y, canopy, canopy, '#86eada10', '#9ffae197', 1 / k)
+      c.restore()
+    }
+    if (chime(s)?.active || (s.window && playback(s))) {
+      const p = s.window && playback(s) ? points.piano : points.elevator
+      const r = 17 + 32 * ((t * 1.85) % 1)
+      glow(c, p.x, p.y - 14, 54, '#ffc35474')
+      oval(c, p.x, p.y - 14, r, r * 0.53, null, '#ffdfa3b5', 1.7 / k)
+    }
     if (!s.stage) people.push({ x: 684, y: 524, cast: 5, umbrella: '#ffd055', face: 1.95, stride: 0 })
     for (let key of objectives(s)) {
       let p = points[key],
         color = p.side ? '#a1cfff' : gold
-      ring(c, p, color, false, t, u)
-      if (key === 'clue' || key === 'tape') {
-        c.fillStyle = '#202732'
-        c.fillRect(p.x - 12, p.y - 15, 24, 14)
-        c.strokeStyle = color
+      if (
+        !s.team.some(
+          (a) =>
+            a.orders[0]?.key === key &&
+            (a.orders[0].work || (key === 'piano' && !a.orders[0].path.length)),
+        )
+      )
+        ring(c, p, color, false, t, u)
+      if (
+        (key === 'clue' || key === 'tape') &&
+        !s.team.some((a) => a.orders[0]?.key === key && a.orders[0].work)
+      ) {
+        c.save()
+        c.translate(p.x, p.y)
+        oval(c, 0, 1, 15, 4, '#020710b8')
+        c.transform(1, -0.13, 0, 1, 0, 0)
+        c.beginPath()
+        c.roundRect(-5, -17, 10, 6, 2)
         c.lineWidth = 2
-        c.strokeRect(p.x - 12, p.y - 15, 24, 14)
-        line(c, [p.x - 4, p.y - 18], [p.x + 4, p.y - 18], 2, color)
+        c.strokeStyle = '#8798a4'
+        c.stroke()
+        c.beginPath()
+        c.roundRect(-12, -14, 24, 14, 2)
+        c.fillStyle = '#192939'
+        c.fill()
+        c.strokeStyle = color
+        c.lineWidth = 1.1
+        c.stroke()
+        c.fillStyle = '#3f566b'
+        c.fillRect(-11, -13, 22, 4)
+        c.fillStyle = '#cda878'
+        for (const x of [-8, 6]) c.fillRect(x, -10, 2, 3)
+        c.fillStyle = color
+        c.fillRect(-2, -6, 4, 2)
+        c.restore()
       }
     }
-    for (let a of s.team) {
-      if (a.gone) continue
+    const visibleTeam = spaceTeam(s, u)
+    for (let a of visibleTeam) {
       let col = operatives[a.id].color
+      if (besideWalker(s, a)) oval(c, a.x, a.y, u * 27, u * 14, '#87ffcf31', '#a4ffe1', 2 / k)
+      if (
+        paceOf(a) === 2 &&
+        !onBoard(a) &&
+        !s.team[0].active &&
+        !(a.id === 1 && a.active) &&
+        (ui.paused || a.moving)
+      ) {
+        const r = noiseRadius(s)
+        const f = (s.tick - a.stepAt) / 9
+        if (ui.paused && ui.selected.includes(a.id)) {
+          c.save()
+          c.setLineDash([3 / k, 7 / k])
+          oval(c, a.x, a.y, r, r, '#ffa8650b', '#ffb2648c', 1 / k)
+          c.restore()
+        } else if (f >= 0 && f < 1) {
+          c.save()
+          c.globalAlpha = 0.62 * (1 - f)
+          oval(c, a.x, a.y, r * f, r * f, null, '#ffbc75', 1.6 / k)
+          c.restore()
+        }
+      }
       if (a.orders.length) {
         const route = s.tide ? routeLine(a) : [a, ...a.orders.flatMap((o) => o.path)]
         stroke(c, route, '#07101590', 4 / k)
@@ -344,10 +483,26 @@ export class View {
         c.lineDashOffset = (-t * 20) / k
         stroke(c, route, col, 2 / k)
         c.setLineDash([])
-        for (let o of a.orders) oval(c, o.dest.x, o.dest.y, 7 * u, 4 * u, col + '44', col, 1.6 / k)
+        for (const [i, o] of a.orders.entries()) {
+          if (o.key === 'piano' && !o.path.length) continue
+          oval(c, o.dest.x, o.dest.y, 7 * u, 4 * u, col + '44', col, 1.6 / k)
+          if (ui.paused && a.orders.length > 1) {
+            oval(c, o.dest.x, o.dest.y, 9 / k, 9 / k, '#061824', col, 1.5 / k)
+            text(c, o.dest.x, o.dest.y, '' + (i + 1), 12 / k, col)
+          }
+        }
       }
-      ring(c, a, col, ui.selected.includes(a.id), t, u)
-      if (a.active) oval(c, a.x, a.y, 33 * u, 17 * u, null, col + 'a8', 1.5)
+      if (underRoof(front, a)) {
+        // Through a roof only the tactical outline is visible. A solid
+        // shadow or reflection would place the person on the rooftop.
+        c.save()
+        c.setLineDash([3 / k, 5 / k])
+        oval(c, a.x, a.y, 18 * u, 9 * u, null, col + 'b4', 1.4 / k)
+        c.restore()
+      } else {
+        ring(c, a, col, ui.selected.includes(a.id), t, u)
+        if (a.active) oval(c, a.x, a.y, 33 * u, 17 * u, null, col + 'a8', 1.5)
+      }
     }
     if (s.tide && ui.rain) coastSky(c, t)
     if (roof)
@@ -366,16 +521,22 @@ export class View {
           )
         }
       }
-    const group = [...people, ...s.guards, ...s.team.filter((a) => !a.gone)].sort((a, b) => a.y - b.y)
+    const group = [...people, ...s.guards, ...visibleTeam].sort((a, b) => a.y - b.y)
     for (let a of group) {
       if (a.x < this.left - 75 || a.x > this.left + this.width / k + 75) continue
       if (s.mode !== 'classic') {
-        const size = a.guard ? u * 0.94 : a.civilian || a.umbrella ? u * 0.91 : u
+        const size = a.guard
+          ? u * 0.94
+          : a.civilian || a.umbrella
+            ? u * 0.91
+            : a.bench
+              ? u + (1.54 - u) * a.bench
+              : u
         if (front.length) {
           c.save()
           if (!a.civilian && !a.umbrella) {
-            c.globalAlpha = 0.25
-            character(c, a, t, size, s, this.images)
+            c.globalAlpha = 0.28
+            character(c, a, t, size, s, this.images, true)
             c.globalAlpha = 1
           }
           clipForeground(c, front, a)
@@ -397,27 +558,50 @@ export class View {
           false,
         )
     }
+    const labelSize = s.mode === 'classic' ? u : clamp(u * k, 0.89, 1.32) / k
     for (let g of s.guards) {
       const x = g.x,
         y = g.y - 61 * u
-      if (g.chat || g.handover) {
-        oval(c, x, y, 13 * u, 9 * u, '#09262c', '#87dded', 1.5 * u)
-        text(c, x, y - 2 * u, '···', 12 * u, '#b5feff')
+      if (g.chat || g.handover || g.chime) {
+        oval(c, x, y, 13 * labelSize, 9 * labelSize, '#09262c', '#87dded', 1.5 * labelSize)
+        text(c, x, y - 2 * labelSize, g.chime ? '◷' : '···', 12 * labelSize, '#b5feff')
+      } else if (g.heard > 1.8 && g.investigate) {
+        oval(c, x, y - 7 * labelSize, 12 * labelSize, 10 * labelSize, '#1c1612', gold, 1.5 * labelSize)
+        text(c, x, y - 7 * labelSize, '))', 12 * labelSize, gold)
       } else if (g.concern || g.investigate || g.search) {
-        oval(c, x, y - 7 * u, 10 * u, 10 * u, '#180f11', g.concern ? red : gold, 2 * u)
-        text(c, x, y - 7 * u, g.concern ? '!' : '?', 15 * u, g.concern ? red : gold)
-      } else down(c, x, y, 7 * u, red)
+        oval(
+          c,
+          x,
+          y - 7 * labelSize,
+          10 * labelSize,
+          10 * labelSize,
+          '#180f11',
+          g.concern ? red : gold,
+          2 * labelSize,
+        )
+        text(c, x, y - 7 * labelSize, g.concern ? '!' : '?', 15 * labelSize, g.concern ? red : gold)
+      } else down(c, x, y, 7 * labelSize, red)
     }
     const placed = []
-    for (let a of s.team) {
-      if (a.gone) continue
-      const badge = { ...a }
-      while (placed.some((p) => Math.abs(p.x - badge.x) < 29 * u && Math.abs(p.y - badge.y) < 34 * u))
-        badge.x += 30 * u
+    for (let a of visibleTeam) {
+      const badge = { ...a, y: a.y - 64 * u - (a.bench || 0) * 32 }
+      const color = operatives[a.id].color
+      // A closer lens reveals more of the body. Keep its ID near the
+      // head, at a legible screen size, outside neighbouring nameplates.
+      const origin = badge.x
+      const nudge = origin > this.x ? -1 : 1
+      for (
+        let j = 1;
+        placed.some(
+          (p) => Math.abs(p.x - badge.x) < 27 * labelSize && Math.abs(p.y - badge.y) < 34 * labelSize,
+        );
+        j++
+      )
+        badge.x = origin + nudge * (j % 2 ? 1 : -1) * Math.ceil(j / 2) * 28 * labelSize
       if (badge.x !== a.x)
-        line(c, [badge.x, a.y - 55 * u], [a.x, a.y - 44 * u], u, operatives[a.id].color)
+        line(c, [badge.x, badge.y + 6 * labelSize], [a.x, badge.y + 16 * labelSize], labelSize, color)
       placed.push(badge)
-      teamLabel(c, badge, u, ui.selected.includes(a.id), operatives[a.id].color)
+      teamLabel(c, badge, labelSize, ui.selected.includes(a.id), color)
       const o = a.orders[0]
       if (s.tide) {
         const duty =
@@ -425,16 +609,21 @@ export class View {
             ? ['reflector', 'eastBeam', 'westBeam']
             : s.stage === 18
               ? ['cameraDeck', 'gaugeNorth', 'gaugeSouth']
-              : []
+              : s.stage === 20 && s.found.copyHub
+                ? delivery
+                : []
         const hold = duty[a.id] && s.found[duty[a.id]] && duty[a.id] !== 'reflector'
         const st =
           rideLabel(a) ||
           (hold
             ? s.sync
-              ? '同步 ' + Math.max(0, 2 - s.sync).toFixed(1)
+              ? (s.stage === 20 ? '传片 ' : '同步 ') +
+                Math.max(0, (s.stage === 20 ? 2.5 : 2) - s.sync).toFixed(1)
               : s.stage === 17
                 ? '就位'
-                : '候潮'
+                : s.stage === 20
+                  ? '候桥'
+                  : '候潮'
             : o?.key && points[o.key].relay && !o.path.length && !o.work
               ? '等同伴'
               : '')
@@ -452,13 +641,50 @@ export class View {
           line(c, [a.x + 22 * u, a.y - 78 * u], [a.x + 29 * u, a.y - 84 * u], u, '#714422')
         }
       }
-      if (o?.key && !o.path.length) {
-        const f = o.work / points[o.key].time
+      if (o?.signal) {
+        const caption = '等' + signals[o.signal]
+        const w = caption.length * 7 + 7
+        c.save()
+        c.translate(a.x, a.y + 25 * u)
+        const scale = clamp(u * k, 0.86, 1.3) / k
+        c.scale(scale, scale)
+        c.fillStyle = '#051822ec'
         c.beginPath()
-        c.arc(a.x, a.y - 25 * u, 24 * u, -1.57, tau * f - 1.57)
-        c.strokeStyle = gold
-        c.lineWidth = 3 * u
-        c.stroke()
+        c.roundRect(-w, -10, w * 2, 20, 3)
+        c.fill()
+        text(c, 0, 0, caption, 12, '#b3f5ff', 'sans-serif')
+        c.restore()
+      } else if (o?.key && !o.path.length) {
+        const f = o.work / points[o.key].time
+        if (s.mode === 'classic') {
+          c.beginPath()
+          c.arc(a.x, a.y - 25 * u, 24 * u, -1.57, tau * f - 1.57)
+          c.strokeStyle = gold
+          c.lineWidth = 3 * u
+          c.stroke()
+        } else if (f > 0) {
+          const joint = points[o.key].relay || points[o.key].paired
+          const lead = points[o.key].relay ? 0 : 1
+          if (!joint || a.id === lead) {
+            const at = joint ? points[o.key] : a
+            const x = at.x,
+              y = at.y + (joint && s.tide ? 50 : 23) * u
+            const w = joint ? 48 : 33
+            c.save()
+            c.translate(x, y)
+            const scale = clamp(u * k, 0.85, 1.44) / k
+            c.scale(scale, scale)
+            c.fillStyle = '#06141bf2'
+            c.beginPath()
+            c.roundRect(-w, -4, w * 2, 8, 3)
+            c.fill()
+            c.fillStyle = '#8b98863b'
+            c.fillRect(-w + 2, -1.75, w * 2 - 4, 3.5)
+            c.fillStyle = gold
+            c.fillRect(-w + 2, -1.75, (w * 2 - 4) * f, 3.5)
+            c.restore()
+          }
+        }
         if (points[o.key].paired && !o.work)
           text(
             c,
@@ -469,7 +695,14 @@ export class View {
             gold,
             'sans-serif',
           )
-        if (o.key === 'bar' && !railClock(s).dining)
+        if (
+          train &&
+          points[o.key].relay &&
+          !o.work &&
+          !(o.key === 'relayCafe' && !afterHours(s) && !railClock(s).dining)
+        )
+          text(c, a.x, a.y + 26 * u, '等候同伴', 13 * u, gold, 'sans-serif')
+        if ((o.key === 'bar' || (o.key === 'relayCafe' && !afterHours(s))) && !railClock(s).dining)
           text(c, a.x, a.y + 26 * u, '等候营业', 13 * u, gold, 'sans-serif')
         if (['stationLog', 'pressPass', 'cabSlip'].includes(o.key) && !o.work)
           text(
@@ -490,6 +723,24 @@ export class View {
         if (o.key === 'tape' && !s.window)
           text(c, a.x, a.y + 26 * u, '等待机关', 13 * u, gold, 'sans-serif')
       }
+    }
+    if (ui.paused && ui.warning && !ui.previewing && !ui.aim) {
+      const w = ui.warning
+      const x = w.x,
+        y = w.y
+      const fill = w.sound ? '#ffb675' : '#ff8375'
+      c.save()
+      c.translate(x, y)
+      c.scale(1 / k, 1 / k)
+      oval(c, 0, 0, 11, 11, '#190f11', fill, 1.5)
+      text(c, 0, 0, w.sound ? '))' : '!', 14, fill)
+      const label = operatives[w.id].name + ' · ' + w.at.toFixed(1) + 's'
+      c.fillStyle = '#1b1114dd'
+      c.beginPath()
+      c.roundRect(-42, 14, 84, 20, 4)
+      c.fill()
+      text(c, 0, 24, label, 12, fill, 'sans-serif')
+      c.restore()
     }
     if (!hotel && !train && !s.tide && ui.rain) this.rain(t, s)
     if (ui.box) {

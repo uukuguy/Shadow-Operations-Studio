@@ -267,6 +267,24 @@ function beacon(c, t) {
   }
 }
 function lights(c, s, t) {
+  if (s.stage === 20 && s.found.copyHub && s.sync > 0) {
+    // Two sealed, numbered carriers run on opposite edges of the deck.
+    // The position is the real hand-off timer; a turn resets both.
+    const f = Math.min(1, s.sync / 2.5)
+    for (const side of [-1, 1]) {
+      const k = f * f * (3 - 2 * f)
+      const x = hub.x + side * 18,
+        y = hub.y + side * 263 * k
+      line(c, [x, hub.y], [x, hub.y + side * 263], 3, '#24190f')
+      line(c, [x, hub.y], [x, y], 2, '#a2ffec')
+      rect(c, x - 14, y - 6, 28, 18, '#143843')
+      rect(c, x - 11, y - 9, 22, 16, '#fff4ce')
+      rect(c, x - 9, y - 7, 18, 10, '#1d7082')
+      line(c, [x - 9, y - 1], [x + 9, y + 1], 2, '#b9e7da')
+      rect(c, x + 5, y + 1, 4, 4, '#cb4b30')
+      glow(c, x, y, 23, '#fefac389')
+    }
+  }
   if (s.stage === 17) {
     const f = s.found
     const target = f.reflector ? coastPoints.reflector : hub

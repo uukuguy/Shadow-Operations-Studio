@@ -1,3 +1,4 @@
+import { bothReceipts, mastery, challenges } from './connections.js'
 import { icon } from './icons.js'
 import { points } from './level.js'
 import { fact, caption } from './cases.js'
@@ -21,18 +22,18 @@ const paths = {
   tide: {
     // The source key denotes the one omitted log in each pair.
     rows: { exhibit: '灯塔 + 船', shipLog: '灯塔 + 馆', towerLog: '北馆 + 船' },
-    cols: { copyWest: '灯塔冲印', copyEast: '船上冲印' },
-    hint: '三组核验记录和两处冲印点可以自由组合。灯塔让最终递交的间隔增至 16 秒，科考船提供 12 秒通行协助。',
+    cols: { copyWest: '灯塔冲印', copyEast: '船上冲印', copyHub: '桥心冲印' },
+    hint: '试着让两岸同时读潮尺，解锁桥心冲印。灯塔延长递交时限，科考船提供通行协助。',
   },
   city: {
     rows: { hotel: '正门', concierge: '礼宾通道', service: '检修入口' },
     cols: { van: '接应车', boat: '快艇', split: '分头撤离' },
-    hint: '入口与撤离方式可以自由组合。取得航线后，试试让三人分乘两种交通工具。',
+    hint: '广场票据能启用检修入口的自动回放。取得航线后，试试分乘接应车和快艇。',
   },
   rail: {
     rows: { bulletin: '站务记录', window: '观景窗' },
-    cols: { meet4: '04 车签收', meet5: '05 车签收' },
-    hint: '核实路段时有两种线索。合并签章时，可在 04 或 05 车等候列车长。',
+    cols: { meet4: '04 签收', meet5: '05 签收', relay: '接力 08', front: '接力 01' },
+    hint: '04、05 车可会合签收。若在 03 和 06 车分站接力，青龙可去 08 车交接。先签 06 再签 03，还可以由白狐回 01 车交接。',
   },
 }
 export function progress(mode, data) {
@@ -44,10 +45,14 @@ export function progress(mode, data) {
 function pathKey(s) {
   if (s.tide) return [s.source, s.exit]
   if (s.mode === 'city') return [s.entry, s.exit]
-  return [s.proofSource ?? (s.found.bulletin ? 'bulletin' : 'window'), s.found.meet4 ? 'meet4' : 'meet5']
+  return [
+    s.proofSource ?? (s.found.bulletin ? 'bulletin' : 'window'),
+    s.exit === 'front' ? 'front' : bothReceipts(s) ? 'relay' : s.found.meet4 ? 'meet4' : 'meet5',
+  ]
 }
 function routeTable(mode, data, activeKey) {
   const { rows, cols, hint } = paths[mode]
+  const badge = data.challenge
   const cells = Object.entries(rows)
     .map(([k, label]) => {
       const cells = Object.keys(cols)
@@ -60,11 +65,26 @@ function routeTable(mode, data, activeKey) {
       return `<tr><th scope="row">${label}</th>${cells}</tr>`
     })
     .join('')
-  return `<details class="routeTable"><summary>路线记录　${progress(mode, data)}<span>最高分与用时</span></summary>
+  return `<details class="routeTable ${mode}"><summary>路线记录　${progress(mode, data)}<span>最高分与用时</span></summary>
   <table><thead><tr><th>${mode === 'city' ? '入口' : '线索'}</th>${Object.values(cols)
     .map((x) => '<th>' + x + '</th>')
     .join('')}</tr></thead><tbody>${cells}</tbody></table>
+  <div class="challengeRecord"><b>${badge ? icon('check', 15) : icon('diamond', 15)} ${challenges[mode]}</b><span>${badge ? '最佳　' + badge.rank + ' · ' + badge.score + ' 分　' + badge.time : '尚未达成'}</span></div>
   <p>${hint}</p></details>`
+}
+
+const improved = (result, previous) =>
+  !previous ||
+  previous.score < result.score ||
+  (previous.score === result.score && previous.time > result.time)
+export function routeResult(old, current) {
+  const run = current.logs[0]
+  const best = old.routes?.[run.key]
+  if (!best) return '新路线'
+  if (run.score > best.score) return '新高 +' + (run.score - best.score)
+  if (run.score < best.score) return '最佳 ' + best.score
+  if (run.time < best.time) return '用时新低'
+  return run.time === best.time ? '追平最佳' : '最快 ' + best.time
 }
 
 export function record(s, old, summary, time) {
@@ -83,8 +103,10 @@ export function record(s, old, summary, time) {
   const result = { time, rank: summary.rank, score: summary.total }
   const routes = { ...old.routes },
     last = routes[key]
-  if (!last || last.score < result.score || (last.score === result.score && last.time > time))
-    routes[key] = result
+  if (improved(result, last)) routes[key] = result
+  const badge = mastery(s)
+  // Rolling out the oldest case file must never erase a challenge record.
+  const challenge = badge[1] && improved(result, old.challenge) ? result : old.challenge
   const saved = {
     story,
     route,
@@ -94,9 +116,17 @@ export function record(s, old, summary, time) {
     ...result,
     ...(s.tide ? { rides: s.tide.rides } : {}),
     ...(s.parallel ? { parallel: true } : {}),
+    ...(badge[1] ? { medal: badge[0] } : {}),
   }
   const previous = (old.logs || []).filter((d) => d.file !== saved.file)
-  return { best, story, clears, routes, logs: [saved, ...previous].slice(0, 12) }
+  return {
+    best,
+    story,
+    clears,
+    routes,
+    ...(challenge ? { challenge } : {}),
+    logs: [saved, ...previous].slice(0, 12),
+  }
 }
 export function readArchive(completed, active = 0) {
   const archives = ['city', 'cityX', 'rail', 'railX', 'tide', 'tideX'].flatMap((k, i) =>
@@ -128,7 +158,7 @@ export function readArchive(completed, active = 0) {
     )
   const selected = archives[active] || archives[0]
   html += `<label class="archivePick">行动报告 <select id="archiveList" aria-label="选择行动报告">${archives.map((d, i) => `<option value="${i}" ${i === active ? 'selected' : ''}>${d.mission}　·　${d.difficulty}　·　${d.file}</option>`).join('')}</select></label>`
-  html += `<div class="report"><small>${selected.route}　/　${selected.time}　/　${selected.rank}　${selected.score} 分${selected.rides != null ? ' · 登桥 ' + selected.rides + ' 次' : selected.parallel ? ' · 同秒双签' : ''}</small><p>${selected.story}</p></div>`
+  html += `<div class="report"><small>${selected.route}　/　${selected.time}　/　${selected.rank}　${selected.score} 分${selected.rides != null ? ' · 登桥 ' + selected.rides + ' 次' : selected.parallel ? ' · 同秒双签' : ''}${selected.medal ? ' · ' + selected.medal : ''}</small><p>${selected.story}</p></div>`
   html += routeTable(selected.group.replace('X', ''), completed[selected.group], selected.key)
   html += `<div class="entries">${Object.entries(selected.evidence)
     .map(

@@ -1,3 +1,6 @@
+import { missingSignal, signals, signalChoices } from './signals.js'
+import { delivery } from './coast.js'
+import { paces } from './stride.js'
 import { DT, launch, step } from './simulation.js'
 import { operatives, points } from './level.js'
 import { advanced } from './campaign.js'
@@ -8,7 +11,12 @@ export function takePlan(s, abilities) {
     tick: s.tick,
     stage: s.stage,
     mode: s.mode,
-    team: s.team.map(({ orders, delay, route }) => ({ orders, delay, ...(route ? { route } : {}) })),
+    team: s.team.map(({ orders, delay, route, pace }) => ({
+      orders,
+      delay,
+      ...(route ? { route } : {}),
+      ...(pace ? { pace } : {}),
+    })),
     ...(s.tide ? { tide: s.tide } : {}),
     abilities,
   })
@@ -23,6 +31,8 @@ export function restorePlan(s, p) {
   for (const a of s.team) {
     a.orders = team[a.id].orders
     a.delay = team[a.id].delay
+    if (team[a.id].pace) a.pace = team[a.id].pace
+    else delete a.pace
     if (team[a.id].route) a.route = team[a.id].route
     else delete a.route
   }
@@ -33,7 +43,10 @@ function rowFor(a, abilities) {
   const i = a.id
   const skills = advanced[i].filter((_, slot) => abilities[i + '.' + slot]).map(([name]) => name)
   if (abilities[i]) skills.unshift(operatives[i].skill)
-  const jobs = a.orders.map((o) => (o.key ? points[o.key].label : '移动'))
+  const jobs = a.orders.map(
+    (o) => (o.pace ? paces[o.pace].label + '·' : '') + (o.key ? points[o.key].label : '移动'),
+  )
+  if (a.orders[0]?.signal) jobs.unshift('等' + signals[a.orders[0].signal])
   if (a.delay) jobs.unshift('延迟 ' + seconds(a.delay))
   const desc = [...skills, ...jobs].join(' → ') || (a.gone ? '已撤离' : '原地待命')
   const span = a.orders.flatMap((o) =>
@@ -75,6 +88,7 @@ export function timeline(s, plan, horizon = 60) {
   const missed = launch(sim, abilities)
   let until = 0,
     alarmAt = null,
+    warning = null,
     end = null,
     alerts = 0
   const actual = []
@@ -96,7 +110,8 @@ export function timeline(s, plan, horizon = 60) {
     before = [],
     work = [],
     actors = sim.team.slice()
-  let reason = ''
+  const broken = sim.team.find((a) => missingSignal(sim, sim.team, a.orders[0]))
+  let reason = broken ? '缺少指令 · ' + signals[broken.orders[0].signal] : ''
   for (let tick = 1; tick <= Math.round(horizon / DT); tick++) {
     until = tick * DT
     for (const a of actors) {
@@ -111,16 +126,18 @@ export function timeline(s, plan, horizon = 60) {
           : 'ride'
         : a.delay > 0
           ? 'delay'
-          : !o
-            ? null
-            : leg
-              ? leg.from != null
-                ? 'wait'
-                : 'move'
-              : o.key
-                ? 'job'
-                : null
-      if (o && o === tasks[i] && !leg && !a.delay) rows[i].arrive ??= until - DT
+          : o?.signal
+            ? 'wait'
+            : !o
+              ? null
+              : leg
+                ? leg.from != null
+                  ? 'wait'
+                  : 'move'
+                : o.key
+                  ? 'job'
+                  : null
+      if (o && o === tasks[i] && !leg && !a.delay && !o.signal) rows[i].arrive ??= until - DT
     }
     step(sim, complete)
     if (sim.alarms > s.alarms) alarmAt ??= until
@@ -137,7 +154,10 @@ export function timeline(s, plan, horizon = 60) {
       if (mode === 'job' && o.work <= work[i] && row.finish !== until) mode = 'wait'
       if (mode === 'wait' && onBoard(a)?.phase === 'in') mode = 'ride'
       interval(row, mode, until)
-      if (o && o === tasks[i] && !o.path.length && !a.delay) row.arrive ??= until
+      if (o && o === tasks[i] && !o.path.length && !a.delay && !o.signal) row.arrive ??= until
+      if (!warning && ((a.risk > 0.38 && a.seen && a.risk > row.peak) || a.heardAt === sim.tick)) {
+        warning = { x: a.x, y: a.y, at: until, id: a.id, sound: a.heardAt === sim.tick }
+      }
       row.peak = Math.max(row.peak, a.risk)
       if (tick % 6 === 0 || sim.end) row.risk.push(a.risk)
     }
@@ -151,10 +171,13 @@ export function timeline(s, plan, horizon = 60) {
       sim.sealTime ||
       sim.window ||
       sim.sync ||
+      (sim.stage === 20 && sim.found.copyHub && delivery.every((k) => sim.found[k])) ||
       (sim.stage === 17 && sim.found.westBeam && sim.found.eastBeam) ||
       (sim.stage === 18 && sim.found.cameraDeck && (sim.found.gaugeNorth || sim.found.gaugeSouth))
     if (tick >= 360 && !hold && !sim.team.some((a) => a.orders.length || a.delay)) break
   }
+  if (!end && !reason && horizon >= 60 && sim.team.some((a) => a.orders[0]?.signal))
+    reason = '仍在等信号'
   const times = rows.filter((r) => r.finish != null).map((r) => r.finish)
   const spread = times.length > 1 ? Math.max(...times) - Math.min(...times) : null
   return {
@@ -168,6 +191,8 @@ export function timeline(s, plan, horizon = 60) {
     reason,
     spread,
     simultaneous: s.stage === 12 && sim.parallel,
+    warning,
+    rush: plan.tide?.rush,
     booked: plan.tide?.booked,
   }
 }
@@ -191,6 +216,7 @@ function measure(s, p) {
   sim.began ??= sim.tick
   launch(sim, skills)
   const targets = sim.team.map((a) => a.orders.at(-1))
+  const cues = new Set(sim.team.map((a) => a.orders[0]?.signal).filter(Boolean))
   const results = []
   for (let tick = 0; tick <= 1800; tick++) {
     let pending = false
@@ -198,13 +224,14 @@ function measure(s, p) {
       const i = a.id,
         o = targets[i]
       if (!o || results[i] != null) continue
-      if (a.orders[0] === o && !o.path.length && !a.delay) {
+      if (a.orders[0] === o && !o.signal && !o.path.length && !a.delay) {
         const pt = points[o.key]
         let need = pt && !pt.relay && !pt.paired ? Math.max(0, pt.time - o.work) : 0
         need -= Math.min(need / 2, sim.team[1].boosts[2])
         results[i] = tick * DT + need + (o.key === 'clue' ? 0.4 : o.key === 'piano' ? 0.6 : 0)
-        // The last action could switch scenes before others reach their goals.
-        a.orders = []
+        // Keep the jobs which release a waiting agent. Other final jobs
+        // could switch scenes before we measure the remaining arrivals.
+        if (!cues.has(o.key)) a.orders = []
       } else pending = true
     }
     if (!pending || sim.end || sim.puzzle || sim.stage !== s.stage) break
@@ -231,7 +258,7 @@ export function synchronize(s, p) {
     const span = arrivals.length ? Math.max(...arrivals) - Math.min(...arrivals) : 60
     // For joint waits, catching today's connection is more useful than
     // arriving in perfect unison just after it closes.
-    const windowed = [17, 18, 19, 15, 6].includes(s.stage)
+    const windowed = [17, 18, 19, 15, 6].includes(s.stage) || (s.stage === 20 && s.found.copyHub)
     const cost =
       (t.end === 'lost' || t.end === 'late' ? 100000 : 0) +
       1000 * (ids.length - arrivals.length) +
@@ -329,7 +356,7 @@ export function metric(row) {
 const peak = (row) =>
   `<small class="riskValue" style="color:${row.peak >= 1 ? 'var(--danger)' : row.peak > 0.4 ? 'var(--b)' : '#b7cad4'}">${Math.round(row.peak * 100)}%</small>`
 export function trackSummary(t) {
-  return `${seconds(t.until)}　·　${t.actual.length} 项互动${t.spread != null ? '　·　相差 ' + seconds(t.spread) : ''}${t.booked ? '　·　转桥延时' : ''}`
+  return `${seconds(t.until)}　·　${t.actual.length} 项互动${t.spread != null ? '　·　相差 ' + seconds(t.spread) : ''}${t.booked ? '　·　转桥延时' : t.rush ? '　·　提前转桥' : ''}`
 }
 function panel(t, id, title, limit) {
   const chart = (row) =>
@@ -350,9 +377,8 @@ export function choosePlan(s, stored, current, dialog, choose, clear) {
     { pickA: () => choose(stored), pickB: () => choose(current), clear },
   )
 }
-export function synchronizer(s, abilities, dialog, apply) {
-  const original = takePlan(s, abilities)
-  let draft = structuredClone(original)
+export function synchronizer(s, abilities, dialog, apply, example) {
+  let draft = example?.draft || takePlan(s, abilities)
   const actions = {
     autoTime: () => {
       const proposed = synchronize(s, draft)
@@ -377,8 +403,16 @@ export function synchronizer(s, abilities, dialog, apply) {
         }
       }
       const empty = draft.team[id].orders.length === 0
+      const choices = signalChoices(s, draft.team, id)
+      const selected = draft.team[id].orders[0]?.signal
+      if (selected && !choices.includes(selected)) choices.unshift(selected)
+      const field = choices.length
+        ? `<select id="signal${id}" aria-label="${name}出发信号">
+        <option value="">直接出发</option>${choices.map((k) => `<option value="${k}">等${signals[k]}</option>`).join('')}
+      </select>`
+        : ''
       return `<div class="syncLane" id="sync${id}" style="--who:${color}">
-    <div class="who"><b>${name}</b><span></span></div>
+    <div class="who"><b>${name}</b>${field}<span></span></div>
     <div class="graph"></div>
     <div class="knobs">
     <button aria-label="减小${name}的延迟" data-do="less${id}">−</button>
@@ -389,7 +423,7 @@ export function synchronizer(s, abilities, dialog, apply) {
     .join('')
   dialog(
     'TEAM TIMELINE　/　暂停推演',
-    '协同时间轴',
+    example ? '开局示范 · 协同时间轴' : '协同时间轴',
     `<div id="syncClock">
  <div class="row"><b id="syncGrade"></b><div class="syncSummary"></div></div>
  <div id="timeLegend"></div>${lanes}
@@ -399,11 +433,24 @@ export function synchronizer(s, abilities, dialog, apply) {
   )
   const root = document.getElementById('syncClock')
   const draw = (i) => document.getElementById('sync' + i)
-  for (let i = 0; i < 3; i++)
+  for (let i = 0; i < 3; i++) {
+    const select = draw(i).querySelector('select')
+    if (select)
+      select.onchange = () => {
+        const o = draft.team[i].orders[0]
+        if (select.value) o.signal = select.value
+        else delete o.signal
+        render(
+          o.signal
+            ? '先计算延迟，然后等信号。信号触发后只出发一次。技能仍会立即生效。'
+            : '已移除出发信号。',
+        )
+      }
     draw(i).querySelector('input').oninput = (e) => {
       draft.team[i].delay = +e.target.value
       render()
     }
+  }
   function render(hint = '') {
     const t = timeline(s, draft),
       limit = scaleOf(t)
@@ -415,7 +462,12 @@ export function synchronizer(s, abilities, dialog, apply) {
       const el = draw(i)
       const field = el.querySelector('input')
       field.value = r.delay
-      el.querySelector('.who span').textContent = r.desc
+      const trigger = el.querySelector('select')
+      if (trigger) {
+        trigger.value = draft.team[i].orders[0]?.signal || ''
+        trigger.classList.toggle('armed', !!trigger.value)
+      }
+      el.querySelector('.who span').textContent = r.desc.replace(/等[^→]+ → /, '')
       el.querySelector('.graph').innerHTML =
         `${lane(r, limit)}<div class="counts">${metric(r)}${peak(r)}</div>`
       el.querySelector('output').textContent = '+' + seconds(r.delay)
@@ -428,16 +480,22 @@ export function synchronizer(s, abilities, dialog, apply) {
         : t.alarmAt != null
           ? '预计 ' + seconds(t.alarmAt) + ' 触发警报。试试调整高风险队员的时间，或返回安排静默行军。'
           : t.reason
-            ? '预计' + t.reason + '。调整两人完成任务的间隔。'
+            ? t.reason.startsWith('缺少') || t.reason === '仍在等信号'
+              ? t.reason + '。请检查同伴指令、出发信号和延迟。'
+              : '预计' + t.reason + '。调整两人完成任务的间隔。'
             : ''
     root.querySelector('#advice').textContent =
       warning ||
       hint ||
-      (t.missed.length
-        ? '部分技能无法使用。请检查与巡逻员的距离。'
-        : t.rows.filter((r) => r.n).length < 2
-          ? '先给两名队员下令，再点自动对时。延迟只影响移动与互动，技能在同步执行时生效。'
-          : '拖动滑块调节出发时间。图中显示抵达、完成、等待和最高关注度。技能会在执行时立即生效。')
+      (draft.team.some((a) => a.orders[0]?.signal)
+        ? '延迟结束后等待信号。技能会在执行时立即生效。'
+        : t.missed.length
+          ? '部分技能无法使用。请检查与巡逻员的距离。'
+          : t.rows.filter((r) => r.n).length < 2
+            ? '先给两名队员下令，再点自动对时。延迟只影响移动与互动，技能在同步执行时生效。'
+            : root.querySelector('.who select')
+              ? '可在队员名下设置出发信号。滑块调节延迟，技能在执行时立即生效。'
+              : '拖动滑块调节出发时间。图中显示抵达、完成、等待和最高关注度。技能会在执行时立即生效。')
   }
-  render()
+  render(example?.prompt)
 }

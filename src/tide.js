@@ -1,5 +1,6 @@
 // The bridge is a moving link, not a walkable mask. Its clock, rotation,
 // passengers, navigation estimates, HUD and future timetable all use ticks.
+import { paces } from './stride.js'
 const FPS = 30
 const berth = 8 * FPS
 const interval = 12 * FPS
@@ -50,6 +51,7 @@ export function tideState(edition, hard) {
     hand: (edition * 137) % (4 * interval),
     locked: 0,
     booked: false,
+    rush: false,
     tokens: hard ? 1 : 2,
     rides: 0,
   }
@@ -57,7 +59,8 @@ export function tideState(edition, hard) {
 export function bridgeClock(s, ahead = 0) {
   const ticks = Math.round(ahead * FPS)
   const frozen = s.tide.locked + (s.tide.booked ? hold : 0)
-  const hand = s.tide.hand + Math.max(0, ticks - frozen)
+  const hand =
+    s.tide.hand + (s.tide.rush ? berth - (s.tide.hand % interval) : 0) + Math.max(0, ticks - frozen)
   const locked = Math.max(0, frozen - ticks)
   const q = Math.floor(hand / interval)
   const phase = hand % interval
@@ -83,12 +86,28 @@ export function bridgeClock(s, ahead = 0) {
 }
 export function bookBridge(s) {
   const t = s.tide
-  if (!t || t.locked || !t.tokens || bridgeClock(s).turn) return false
+  if (!t || t.locked || !t.tokens || t.hand % interval >= berth) return false
+  t.rush = false
   t.booked = !t.booked
+  return true
+}
+// Entry and the rotating hub are safe to carry. Once a passenger commits
+// to walking OUT, protect the whole exit, even if only one tick remains.
+export const leaving = (s) => s.team.some((a) => onBoard(a)?.phase === 'out')
+export function rushBridge(s) {
+  const h = s.tide
+  if (!h || h.locked || !h.tokens || h.hand % interval >= berth || leaving(s)) return false
+  h.booked = false
+  h.rush = !h.rush
   return true
 }
 export function advanceBridge(s) {
   const h = s.tide
+  if (h.rush) {
+    h.rush = false
+    h.hand += berth - (h.hand % interval)
+    h.tokens--
+  }
   if (h.booked) {
     h.booked = false
     h.tokens--
@@ -153,7 +172,7 @@ export function tidePath(s, a, map, start, dest) {
         t = to === 4 ? 4 : i
       const leg = { ...docks[t], from: f, to: t },
         copy = { ...leg }
-      const speed = a.id === 1 ? 111.3 : 105
+      const speed = (a.id === 1 ? 111.3 : 105) * paces[a.pace || 0].speed
       const first = pathLength(start, before) / speed,
         last = pathLength(docks[t], after) / speed
       if (first + last + crossing / FPS >= bestTime) continue
@@ -179,7 +198,7 @@ export function tidePath(s, a, map, start, dest) {
   if (a.route !== 'deck' && path) {
     // Compare a normal walk to waiting and riding, preferring the sheltered
     // bridge for close calls. Once issued, a route stays fixed until edited.
-    const speed = a.id === 1 ? 111.3 : 105
+    const speed = (a.id === 1 ? 111.3 : 105) * paces[a.pace || 0].speed
     const first = pathLength(start, before) / speed
     const last = pathLength(end, after) / speed
     const spare = pathLength(start, path) / speed - first - last + 1.4
@@ -200,6 +219,7 @@ export function cross(s, a, o) {
   const leg = o.path[0],
     clock = bridgeClock(s)
   const before = leg.phase
+  const oldD = leg.d
   const done = transit(leg, clock)
   if (!leg.phase) {
     a.cover = { x: a.x, y: a.y }
@@ -207,12 +227,21 @@ export function cross(s, a, o) {
   }
   if (!before) s.tide.rides++
   const p = done ? leg : radial(clock.rotation, (leg.side * leg.d) / crossing)
-  const dx = p.x - a.x,
-    dy = p.y - a.y
-  if (Math.hypot(dx, dy) > 0.1) {
+  // Subtract motion of the deck itself. Waiting at the hub shouldn't
+  // animate a walk cycle and a rotating bridge must not turn feet sideways.
+  const delta = leg.d - (oldD ?? (leg.from === 4 ? 0 : crossing))
+  if (delta) {
+    const step = radial(clock.rotation, (leg.side * delta) / crossing)
+    const dx = step.x - hub.x,
+      dy = step.y - hub.y
     a.moving = true
     a.face = Math.atan2(dy, dx)
-    a.stride += 0.95
+    const phase = Math.floor(a.stride / Math.PI)
+    a.stride += Math.hypot(dx, dy) / 6
+    if (phase !== Math.floor(a.stride / Math.PI)) a.stepAt = s.tick
+    a.deckStep = s.tick
+  } else if (leg.to !== 4) {
+    a.face = Math.atan2(leg.y - hub.y, leg.x - hub.x)
   }
   a.x = p.x
   a.y = p.y
@@ -247,6 +276,7 @@ export function reroute(s, a, map, preference) {
       start = o.dest
       continue
     }
+    candidate.pace = o.pace ?? a.pace
     const path = tidePath(s, candidate, map, start, o.dest)
     if (!path) return false
     if (i === 0 && keep) path.unshift(keep)
