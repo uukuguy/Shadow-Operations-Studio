@@ -62,6 +62,14 @@ try {
   await p.clock.install({ time })
   await p.clock.pauseAt(new Date(+time + 1000))
   await open()
+  if (!touch) {
+    // This regression follows the original, continuous-timing route.
+    // The same scene with no live inputs is covered by tests/turns.mjs.
+    await id('home-prefs')
+    await press('[data-pref=autoPause]')
+    assert.equal(await p.locator('[data-pref=autoPause]').isChecked(), false)
+    await press('#base .return')
+  }
   await id('home-choose')
   await id('start-summit')
   assert.match(await label('#panel h2'), /请君入镜/)

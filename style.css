@@ -6316,3 +6316,289 @@ dialog:has(#handbook) {
   font-size: 11px;
   margin: 5px 12px 12px;
 }
+
+/* The clock is also the entry to event and fixed-tick movement. */
+#time #advance {
+  aspect-ratio: auto;
+  padding: 0 9px;
+  gap: 10px;
+}
+#time #advance b {
+  font-size: 12px;
+  font-weight: 600;
+  color: #c2d7e1;
+  letter-spacing: 0.07em;
+}
+#time #advance.assisted b {
+  color: var(--a);
+}
+#advance #timer {
+  margin: 0;
+}
+#game #announcement.decisionNotice {
+  font-size: 13px;
+  line-height: 1.55;
+  padding: 8px 13px;
+}
+#announcement.decisionNotice b {
+  display: inline;
+}
+#game #announcement.decisionNotice.danger b {
+  color: #ffad98;
+}
+#advancePanel {
+  --text: #b5ccd6;
+  font-size: 14px;
+  display: grid;
+  gap: 13px;
+  min-width: 0;
+}
+#panel:has(#advancePanel) {
+  width: min(580px, 95vw);
+  padding: 25px 26px;
+}
+#panel:has(#advancePanel) h2 {
+  margin-bottom: 14px;
+}
+.turnPreference,
+.turnStep,
+#advancePanel header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+}
+.turnPreference {
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  padding: 11px 0;
+}
+.turnPreference label {
+  gap: 9px;
+  margin: 0;
+  cursor: pointer;
+}
+#cueEnabled {
+  margin: 0;
+  width: 18px;
+  height: 18px;
+}
+#advancePanel small,
+.turnPreference span {
+  font-size: 12px;
+  color: var(--text);
+}
+#lastCue {
+  background: #25404a80;
+  padding: 10px 13px;
+  color: #d7e6ee;
+  font-size: 13px;
+  line-height: 1.6;
+  border-left: 2px solid var(--a);
+}
+#lastCue strong {
+  color: var(--a);
+}
+.turnStep button {
+  flex: 1;
+  min-height: 38px;
+  padding: 7px 3px;
+}
+.turnStep b {
+  margin-right: 4px;
+}
+.cueList {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  margin-top: -4px;
+}
+.cueList button {
+  padding: 10px;
+  line-height: 1.5;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 5px 8px;
+  font-size: 13px;
+  text-align: left;
+  white-space: normal;
+  min-height: 46px;
+  background: linear-gradient(110deg, #18323b, #12252e);
+}
+.cueList button:only-child,
+.cueList .noCue {
+  grid-column: 1/-1;
+}
+.cueList button:hover {
+  background: #173e44;
+}
+.cueList button svg,
+.cueList button time {
+  color: var(--a);
+}
+.cueList button time {
+  font: 600 12px var(--mono);
+  white-space: nowrap;
+}
+.cueList button i {
+  grid-column: 2/-1;
+  font-weight: 500;
+  font-size: 11px;
+  font-style: normal;
+  color: var(--b);
+}
+.cueList .warning {
+  border-color: #ffd48866;
+}
+.cueList .warning svg,
+.cueList .warning time,
+.afterClock.risk {
+  color: var(--b);
+}
+.afterClock,
+.noCue {
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.noCue {
+  padding: 9px 0;
+}
+#advancePanel p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text);
+  line-height: 1.65;
+}
+#advancePanel .wide {
+  margin: 0;
+}
+#hints #cancelCut {
+  max-width: 95vw;
+}
+@media (max-width: 1050px), (max-height: 650px) {
+  #time #advance {
+    gap: 6px;
+    padding: 0 5px;
+  }
+  #time #advance b {
+    font-size: 11px;
+  }
+}
+@media (max-width: 620px), (max-height: 420px) {
+  #time #advance {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 0;
+    padding: 0 5px;
+    min-width: 53px;
+    line-height: 1;
+  }
+  #time #advance b {
+    font-size: 10px;
+    line-height: 11px;
+    letter-spacing: 0.14em;
+  }
+  #time #advance #timer {
+    font-size: 13px;
+    line-height: 14px;
+  }
+  #game #announcement.decisionNotice {
+    font-size: 11px;
+    line-height: 1.42;
+    padding: 5px 8px;
+  }
+  #panel:has(#advancePanel) {
+    padding: 16px;
+  }
+  #panel:has(#advancePanel) h2 {
+    font-size: 21px;
+    margin: 5px 0 10px;
+  }
+  #advancePanel {
+    gap: 10px;
+    font-size: 13px;
+  }
+  #advancePanel p {
+    font-size: 12px;
+  }
+  .turnPreference {
+    padding: 8px 0;
+  }
+  .turnPreference label {
+    font-size: 13px;
+  }
+  .turnStep {
+    gap: 5px;
+  }
+  .turnStep button {
+    font-size: 13px;
+  }
+  .cueList button {
+    font-size: 12px;
+    padding: 7px 8px;
+    min-height: 43px;
+  }
+}
+@media (max-width: 510px) {
+  .turnPreference {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .turnPreference span {
+    margin-left: 27px;
+  }
+  .cueList {
+    grid-template-columns: 1fr;
+  }
+  #lastCue {
+    padding: 6px 9px;
+    font-size: 12px;
+  }
+  #advancePanel small {
+    font-size: 11px;
+  }
+  .turnStep b {
+    margin: 0;
+  }
+  .turnStep button {
+    padding: 7px 1px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 380px) {
+  #panel:has(#advancePanel) {
+    padding: 14px 12px;
+  }
+  .turnStep b {
+    display: none;
+  }
+}
+@media (max-height: 510px) and (min-width: 480px) {
+  #game.lobby #announcement.decisionNotice {
+    max-width: 30vw;
+    top: 120px;
+  }
+  #game.lobby #announcement.decisionNotice b {
+    display: inline;
+  }
+  #game #hints #cancelCut {
+    font-size: 10px;
+    max-width: 44vw;
+    white-space: normal;
+    line-height: 1.3;
+  }
+}
+@media (max-width: 479px) and (max-height: 675px) {
+  #game.summit.isPaused #announcement.decisionNotice {
+    top: 151px;
+  }
+}
+@media (min-width: 480px) and (max-width: 559px) and (max-height: 510px) {
+  #game.summit #announcement.decisionNotice {
+    left: calc(50% + 55px);
+    max-width: 31vw;
+  }
+}

@@ -80,7 +80,7 @@ export function setupBase({
   function render() {
     const saved = store.read('resume') || store.read('auto') || store.read('manual')
     const completed = store.read('records') || {}
-    root.querySelector('.baseFoot span').textContent = store.temporary ? '临时存档 · 仅本页' : 'V 5.0.0'
+    root.querySelector('.baseFoot span').textContent = store.temporary ? '临时存档 · 仅本页' : 'V 5.1.0'
     root.dataset.page = page
     $('musicbtn').innerHTML = icon(prefs.sound ? 'audio' : 'muted')
     let html = ''
@@ -132,6 +132,7 @@ export function setupBase({
         '游戏设置',
         'PREFERENCES',
         `<div class="basePrefs"><label>配乐<input type="range" min="0" max="1" step=".01" data-pref="music" value="${prefs.music}"></label><label>环境与音效<input type="range" min="0" max="1" step=".01" data-pref="effect" value="${prefs.effect}"></label>${[
+          ['autoPause', '关键时刻自动暂停'],
           ['cones', '显示观察视野'],
           ['rain', '雨滴、波光与海鸥'],
         ]

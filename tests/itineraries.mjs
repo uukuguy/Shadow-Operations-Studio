@@ -3,7 +3,8 @@
 // Play the selected proposal tick-by-tick. A matching result on its own
 // would not catch an error that moved a receipt a single frame earlier.
 import assert from 'node:assert/strict'
-import { initial, step, launch, report, answer, DT } from '../src/simulation.js'
+import { stepWithCues } from '../src/tempo.js'
+import { initial, launch, report, answer, DT } from '../src/simulation.js'
 import { takePlan, timeline, restorePlan, synchronize } from '../src/planning.js'
 import { direct } from '../src/orders.js'
 import { points, roofKeys, stationKeys } from '../src/level.js'
@@ -80,7 +81,7 @@ function execute(s) {
     if (o.key) actual.push({ key: o.key, at: (s.tick - start) * DT })
   }
   for (let i = 0; i < 1800 && !s.puzzle && !s.end && s.stage === stage; i++) {
-    step(s, onTask)
+    stepWithCues(s, onTask)
     s.events.length = 0
   }
   assert.equal(s.tick - start, Math.round(t.until / DT))

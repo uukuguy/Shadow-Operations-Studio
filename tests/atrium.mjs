@@ -1,11 +1,13 @@
 // Every cell in the 4 temperaments × 5 resolutions archive is earned from
 // the real starting positions and public orders, on both difficulty settings.
+// Between decisions we can only watch. No input at arbitrary ticks.
 import assert from 'node:assert/strict'
-import { initial, step, cast, order, report, simulatePlan } from '../src/simulation.js'
+import { stepWithCues } from '../src/tempo.js'
+import { initial, cast, order, report, simulatePlan } from '../src/simulation.js'
 import { direct } from '../src/orders.js'
 import { record, progress } from '../src/archive.js'
 import { hallPoints, copyReady } from '../src/atrium.js'
-import { age, nameGuest } from '../src/summit.js'
+import { nameGuest } from '../src/summit.js'
 import { passage } from '../src/navigation.js'
 
 const list = {
@@ -29,9 +31,12 @@ for (const hard of [false, true]) {
         job('proofCn')
         job('proofEn')
       }
+      let stop = 'start',
+        recoiled = false
       const wait = (fn) => {
-        while (!s.end && !fn()) {
-          step(s)
+        while (!s.end && (!stop || !fn())) {
+          stop = stepWithCues(s).find((e) => e.automatic)?.key
+          if (h.phase === 'recoil') recoiled = true
           s.events.length = 0
           assert.ok(s.tick <= h.deadline)
           if (s.tick % 21 === 0)
@@ -54,23 +59,24 @@ for (const hard of [false, true]) {
           assert.ok(passage(h).free(post))
           assert.ok(order(s, 0, post))
         }
-        wait(() => h.phase === 'offer' && age(s) >= (hard ? 1.64 : 2.2))
+        wait(() => stop === 'offer')
         assert.ok(cast(s, 0))
-        wait(() => h.phase === 'recoil')
+        wait(() => !!h.proof)
+        assert.ok(recoiled, label)
         assert.equal(h.proof?.method, 'abort', label)
         both()
       } else {
         both()
         if (exit === 'trail') {
-          wait(() => h.phase === 'depart')
+          wait(() => stop === 'depart')
           job('trace' + h.drop)
-          wait(() => h.traced)
+          wait(() => stop === 'receipt')
         } else if (exit !== 'guard') {
           cast(s, 0)
           cast(s, 1)
           const { frames } = simulatePlan(s, {})
           const pred = frames.find((frame) => frame.hall.goal != null)
-          wait(() => h.goal != null)
+          wait(() => stop === 'choice')
           assert.deepEqual(h.history[0], pred.hall.history[0])
           placements.add(h.goal)
           job('listen' + h.goal)
@@ -102,6 +108,6 @@ for (const hard of [false, true]) {
     'PASS: summit',
     hard ? 'expert' : 'standard',
     count,
-    'wins, all 20 routes, all 12 files, both judgements and outcomes matched forecasts.',
+    'wins using only automatic pauses, all 20 routes, all 12 files, decisions and outcomes matched forecasts.',
   )
 }

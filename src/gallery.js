@@ -56,6 +56,7 @@ function chip(c, x, y, text, color, scale, f, accent) {
     if (f > 0) box(c, -w, 7, w * 2 * Math.min(1, f), 3, color, 1)
   }
   c.restore()
+  return w * scale
 }
 export function subject(h) {
   return h.drop != null ? h.guests[h.who] : h.courier
@@ -532,6 +533,7 @@ export function hallCharacter(c, a, s, u, images) {
   return true
 }
 export function hallOverlays(view, s, ui) {
+  view.exchangeBounds = null
   const { c, k, u } = view,
     h = s.hall,
     m = h.mind
@@ -621,7 +623,18 @@ export function hallOverlays(view, s, ui) {
   if (h.phase === 'go') label = '去' + station.short
   if (at > 0) label += ' ' + at.toFixed(1)
   const title = h.drop != null ? (h.identified ? personas[h.who].name : '接稿人') : '送稿人'
-  chip(c, x, y, title + '  ' + label, color, r, null, '#fa5447')
+  const half = chip(c, x, y, title + '  ' + label, color, r, null, '#fa5447')
+  // Keep floating task buttons clear of both the line of text and the
+  // exchange beneath it. This is the actual measured caption after zoom.
+  if (action && ui.paused) {
+    const { x: cx, y: cy } = view.screen({ x, y })
+    view.exchangeBounds = {
+      left: cx - half * k,
+      right: cx + half * k,
+      top: cy - 11 * r * k,
+      bottom: view.screen(a).y + 4,
+    }
+  }
   if (h.phase === 'offer' || h.phase === 'hold' || h.phase === 'check') {
     const text = film ? film + ' · 能看清' : '缺少目击者'
     chip(

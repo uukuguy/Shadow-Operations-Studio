@@ -1,6 +1,6 @@
 {
   "name": "shadow-operations-studio",
-  "version": "5.0.0",
+  "version": "5.1.0",
   "type": "module",
   "private": true,
   "scripts": {
@@ -14,6 +14,7 @@
     "test:routes": "node tests/itineraries.mjs && node tests/routes.mjs && node tests/atrium.mjs",
     "test:summit": "node tests/summit.mjs",
     "test:summit-touch": "node tests/summit.mjs --touch && node tests/summit.mjs --touch --portrait",
+    "test:turns": "node tests/turns.mjs && node tests/turns.mjs --touch",
     "test:expert": "node tests/coast.mjs --hard",
     "test:precision": "node tests/manual.mjs && node tests/ensemble.mjs",
     "test:precision-touch": "node tests/ensemble.mjs --touch && node tests/ensemble.mjs --touch --portrait --front"

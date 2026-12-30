@@ -12,6 +12,8 @@ import {
 import { hallSkills, halls, hallPhases, hallLeft, sessionAt, ongoing } from './atrium.js'
 import { subject } from './gallery.js'
 import { nameGuest, recordCamera } from './summit.js'
+import { stepWithCues, idle, ticks, canFinishAlone } from './tempo.js'
+import { advancePanel } from './advance.js'
 import { artwork } from './artwork.js'
 import { fieldManual, openingDraft } from './manual.js'
 import { signals, missingSignal } from './signals.js'
@@ -89,7 +91,15 @@ const ui = {
   hoverGuard: null,
 }
 const edits = new Edits()
-const prefs = { sound: true, cones: true, rain: true, music: 0.29, effect: 0.86, ...store.read('prefs') }
+const prefs = {
+  autoPause: true,
+  sound: true,
+  cones: true,
+  rain: true,
+  music: 0.29,
+  effect: 0.86,
+  ...store.read('prefs'),
+}
 const audio = new Sound(prefs)
 let s = initial(),
   history = new Timeline(s),
@@ -110,7 +120,7 @@ const clock = (t) =>
 const time = () => (s.began == null ? 0 : (s.tick - s.began) * DT)
 const safe = () =>
   !$('sceneLoad').open && !drills?.active && !s.end && !s.puzzle && $('base').hidden && !$('panel').open
-const frozen = () => ui.paused || !safe() || !$('rewinds').hidden
+const frozen = () => document.hidden || ui.paused || !safe() || !$('rewinds').hidden
 
 const picture = avatar
 const keycap = (t) => '<kbd>' + t + '</kbd>'
@@ -130,6 +140,7 @@ function note(message, duration = 3.2, id = -1, danger = false) {
   $('game').classList.toggle('lobby', atHotel(s.stage))
   let a = $('announcement')
   a.hidden = false
+  a.classList.remove('decisionNotice')
   a.classList.toggle('danger', danger)
   a.innerHTML = (id >= 0 ? picture(id) : '') + '<div>' + message + '</div>'
   previousMarkerKey = drawKey = null
@@ -232,11 +243,13 @@ function stopForecast() {
 }
 function newInstant() {
   edits.clear()
-  ui.stopTick = null
+  ui.stop = null
+  ui.pauseReason = null
+  ui.idleTick = null
   ui.warning = null
 }
 function captureEdit() {
-  if (!ui.paused) ui.stopTick = null
+  if (!ui.paused) ui.stop = null
   return ui.paused && !isClassic() ? takePlan(s, ui.plans) : null
 }
 function recallEdit(redo = false) {
@@ -252,6 +265,7 @@ function recallEdit(redo = false) {
 }
 function nextPace() {
   if (isClassic() || !safe() || forecast) return
+  planInput()
   const lead = s.team[ui.id]
   const next = ((ui.paused ? draftPace(lead) : paceOf(lead)) + 1) % 3
   edits.remember(captureEdit())
@@ -283,7 +297,9 @@ function schedule() {
   synchronizer(s, ui.plans, dialog, applyDraft)
 }
 function compare() {
-  if (!ui.paused || isClassic()) return
+  if (isClassic() || !safe()) return
+  planInput()
+  if (!ui.paused) return
   stopForecast()
   const current = takePlan(s, ui.plans)
   if (!validPlan(s, ui.reference)) {
@@ -312,7 +328,9 @@ function compare() {
   )
 }
 function predict() {
-  if (!ui.paused || forecast) return
+  if (forecast || !safe()) return
+  planInput()
+  if (!ui.paused) return
   ui.aim = false
   refresh()
   hideNote()
@@ -347,17 +365,18 @@ function predict() {
     '</button></div><input id="scrub" aria-label="预演时间" type="range" step="1" min="0" max="' +
     (frames.length - 1) +
     '" value="0">'
-  if (!isClassic()) {
-    bar.insertAdjacentHTML(
-      'beforeend',
-      '<button id="pinPlan" data-tip="按 B 保留当前方案，修改后可以对照两组部署。">' +
-        icon('layers', 14) +
-        (validPlan(s, ui.reference) ? '方案对照　B' : '保留为方案 A　B') +
-        '</button>',
-    )
+  {
+    if (!isClassic())
+      bar.insertAdjacentHTML(
+        'beforeend',
+        '<button id="pinPlan" data-tip="按 B 保留当前方案，修改后可以对照两组部署。">' +
+          icon('layers', 14) +
+          (validPlan(s, ui.reference) ? '方案对照　B' : '保留为方案 A　B') +
+          '</button>',
+      )
     const wrap = document.createElement('div')
     wrap.className = 'forecastTools'
-    wrap.append($('pinPlan'))
+    if (!isClassic()) wrap.append($('pinPlan'))
     if (ui.warning || alarmAt != null) {
       const go = document.createElement('button')
       go.id = 'findRisk'
@@ -383,7 +402,7 @@ function predict() {
     run.disabled = true
     wrap.append(run)
     bar.append(wrap)
-    $('pinPlan').onclick = compare
+    if (!isClassic()) $('pinPlan').onclick = compare
   }
   $('stopForecast').onclick = stopForecast
   $('scrub').oninput = () => {
@@ -396,15 +415,67 @@ function predict() {
   forecast.play = true
 }
 function executeTo() {
-  if (!forecast || isClassic() || !safe()) return
+  if (!forecast || !safe()) return
   const target = forecast.frames[Math.round(forecast.index)]
   if (target.end || target.tick <= s.tick) return
-  const tick = target.tick
+  runTo(target.tick, '预演所选时刻')
+}
+function runTo(tick, label, hint = '后续指令已保留，可调整后继续。') {
+  if ($('panel').open) closeDialog()
   stopForecast()
+  if (!safe() || tick <= s.tick || !ui.paused) return
+  ui.lesson = null
+  ui.reviewAt = null
   pause()
-  ui.stopTick = tick
-  acc = 0
+  ui.stop = { key: 'target', tick, label, hint }
   refresh()
+}
+function advance() {
+  if (!safe()) return
+  stopForecast()
+  if (!ui.paused) pause()
+  hideNote()
+  advancePanel(s, ui.plans, prefs.autoPause, ui.pauseReason, dialog, runTo, (auto) => {
+    prefs.autoPause = auto
+    persist()
+  })
+}
+// A player may take over while orders run. Starting a new deployment in
+// assisted play freezes the other actors first, including their timers.
+function planInput() {
+  if (prefs.autoPause && safe() && !ui.paused) pause()
+}
+function stopHere(reason) {
+  if (!safe() || ui.paused) return
+  pause()
+  ui.pauseReason = reason
+  drawReason()
+  saveResume()
+}
+// A restored game starts on the whole venue. On narrow displays the two
+// people exchanging the page can be entirely outside that frame. Recenter
+// the visible action once, without changing zoom or a chosen tracking shot.
+function frameDecision() {
+  if (!ui.pauseReason || ui.track != null || forecast || $('announcement').hidden) return
+  if (!s.hall || !['offer', 'depart'].includes(s.hall.phase)) return
+  const focus = subject(s.hall)
+  const p = view.screen(focus)
+  if (p.x >= 74 && p.x <= view.width - 96 && p.y >= 88 && p.y <= view.height - 98) return
+  view.target = null
+  view.x = focus.x + (s.hall.phase === 'offer' ? 25 : 0)
+  view.y = focus.y - 55
+  view.update()
+}
+function drawReason() {
+  const reason = ui.pauseReason
+  if (!reason) return
+  note('<b></b><br>', Infinity, -1, reason.urgent)
+  $('announcement').querySelector('b').textContent = reason.label + ' · 已暂停'
+  $('announcement').lastElementChild.append(document.createTextNode(reason.hint))
+  $('announcement').classList.add('decisionNotice')
+  $('game').dataset.stop = reason.key
+  frameDecision()
+  drawKey = null
 }
 function peek(dt) {
   const max = forecast.frames.length - 1
@@ -474,6 +545,10 @@ function refresh() {
   $('pause').dataset.tip = ui.paused ? '同步执行 · 空格' : '战术暂停 · 空格'
   $('pause').ariaLabel = ui.paused ? '同步执行' : '战术暂停'
   $('speed').textContent = ui.speed + '×'
+  $('advance').dataset.tip =
+    '按事件或时长推进 · N<br>关键时刻自动暂停' + (prefs.autoPause ? '已开启' : '已关闭')
+  $('advance').classList.toggle('assisted', !!prefs.autoPause)
+  if (!ui.pauseReason) delete $('game').dataset.stop
   $('sound').innerHTML = icon(prefs.sound ? 'audio' : 'muted')
   $('intel').classList.toggle('active', ui.intel)
   $('tactical').hidden = !ui.paused || !!s.end
@@ -526,12 +601,14 @@ function refresh() {
         '技能</span><span class="extra">' +
         keycap('R') +
         '回溯</span>'
-  if (ui.stopTick && !ui.paused && !ui.aim) {
+  if (ui.stop && !ui.paused && !ui.aim) {
     $('hints').innerHTML =
-      '<button id="cancelCut" data-tip="取消定时暂停，继续执行后续路线。">定时暂停 <b></b> ×</button>'
+      '<button id="cancelCut" data-tip="取消定时暂停，返回部署。">' +
+      ui.stop.label +
+      ' <b></b> ×</button>'
     $('cancelCut').onclick = () => {
-      ui.stopTick = null
-      refresh()
+      pause()
+      note('已取消定时暂停，可重新部署。')
     }
   }
   if ($('exitAim'))
@@ -542,7 +619,7 @@ function refresh() {
   if ($('group')) $('group').onclick = group
   if ($('predict')) $('predict').onclick = predict
   if ($('execute')) $('execute').onclick = pause
-  if (ui.all && !ui.paused && !ui.aim && !ui.stopTick)
+  if (ui.all && !ui.paused && !ui.aim && !ui.stop)
     $('hints').innerHTML = '<button id="single">' + icon('team', 16) + '全队行动 · 点击取消</button>'
   if ($('single')) $('single').onclick = group
   sceneAudio()
@@ -606,11 +683,12 @@ function updateHud() {
     (s.hall
       ? { left: Math.min(hallLeft(s), s.hall.alarm == null ? Infinity : (s.hall.alarm - s.tick) / 30) }
       : null)
-  if (ui.stopTick && $('cancelCut'))
+  if (ui.stop && $('cancelCut'))
     $('cancelCut').querySelector('b').textContent =
-      Math.max(0, (ui.stopTick - s.tick) * DT).toFixed(1) + 's'
+      Math.max(0, (ui.stop.tick - s.tick) * DT).toFixed(1) + 's'
   const tick = clock(timed ? Math.ceil(timed.left) : time())
   $('timer').classList.toggle('urgent', !!timed && timed.left < (s.hall ? 18 : 45))
+  if ($('timer').dataset.tick !== String(s.tick)) $('timer').dataset.tick = s.tick
   if ($('timer').textContent !== tick) $('timer').textContent = tick
   const risk = Math.max(...s.team.filter((a) => !a.gone).map((a) => a.risk), 0)
   let status =
@@ -845,6 +923,7 @@ function markers() {
     ui.paused,
     ui.aim,
     s.hall && ui.mind ? $('mindRead').offsetHeight : 0,
+    s.hall && view.exchangeBounds?.left,
     labels.join(),
     s.stage,
   ].join('/')
@@ -870,6 +949,7 @@ function markers() {
     'announcement',
   ]
   const markerLayout = blocks.map((id) => $(id).getBoundingClientRect()).filter((r) => r.height)
+  if (s.hall && view.exchangeBounds) markerLayout.push(view.exchangeBounds)
   for (const k of labels) {
     const el = $('mark-' + k)
     if (!el) continue
@@ -925,6 +1005,7 @@ function markers() {
 }
 function showMap() {
   if (s.hall) return hallControl('mind')
+  planInput()
   if (s.tide) {
     stopForecast()
     if (!ui.paused) pause()
@@ -1025,6 +1106,7 @@ function assign(slot, save) {
   else note('按 Shift + ' + (slot + 4) + ' 保存当前编组。', 2)
 }
 function groups() {
+  planInput()
   const actions = {}
   const team = operatives
     .map((a, i) => {
@@ -1057,6 +1139,7 @@ function groups() {
   )
 }
 function showKit() {
+  planInput()
   if (s.hall) return hallControl('board')
   if (isClassic()) return
   kitPanel(
@@ -1099,6 +1182,7 @@ function group() {
   refresh()
 }
 function cancel() {
+  planInput()
   if (ui.aim) ui.aim = false
   else {
     edits.remember(captureEdit())
@@ -1114,6 +1198,7 @@ function cancel() {
 }
 function skill(id) {
   if (!safe() || s.team[id].gone) return
+  planInput()
   if (s.team[id].cd > 0) {
     note('技能冷却中 · ' + Math.ceil(s.team[id].cd) + ' 秒', 1.5)
     return
@@ -1165,6 +1250,7 @@ function command(p, key, shift = false) {
     else note('请把诱饵放在可通行的地面上。')
     return
   }
+  planInput()
   if (key && points[key].paired) multi([1, 2])
   if (key && points[key].relay) multi([0, points[key].relay])
   if (
@@ -1265,13 +1351,16 @@ function pause() {
   if (!safe()) return
   $('rewinds').hidden = true
   ui.paused = !ui.paused
-  ui.stopTick = null
+  acc = 0
+  previous = performance.now()
+  ui.stop = null
   ui.aim = false
   ui.append = false
   if (!ui.paused) {
     ui.reference = null
     newInstant()
-    if (Object.keys(ui.plans).length) startClock()
+    // All missions start frozen. Deliberately waiting is part of an operation.
+    startClock()
     const missed = launch(s, ui.plans)
     ui.plans = {}
     hideNote()
@@ -1282,7 +1371,7 @@ function pause() {
           : '有技能未生效，请检查巡逻员距离或诱饵位置。',
         3,
       )
-    if (isRail() || s.tide || s.hall) startClock()
+    if (prefs.autoPause && idle(s) && !s.hall && !canFinishAlone(s)) ui.idleTick = s.tick + 12 * ticks
   }
   audio.cue()
   refresh()
@@ -1326,6 +1415,7 @@ function snapshot() {
     groups: ui.groups,
     selected: active().map((a) => a.id),
     reference: validPlan(s, ui.reference) ? ui.reference : null,
+    pauseReason: ui.pauseReason ?? null,
   }
 }
 function saveResume() {
@@ -1448,6 +1538,7 @@ function hallControl(k) {
     return
   }
   if (k === 'board' || k === 'evidence') {
+    planInput()
     hideNote()
     if (k === 'board') pressBoard(s, ui, dialog, hallControl)
     else identifyPanel(s, library.images, dialog, hallControl)
@@ -1579,9 +1670,10 @@ function nextStage(explanation) {
   ui.aim = ui.all = ui.append = false
   ui.reference = null
   ui.plans = {}
+  ui.paused = true
+  acc = 0
   if (!isClassic() || s.stage >= 2) {
     ui.id = isRail() && [10, 12].includes(s.stage) ? 1 : 0
-    ui.paused = true
     ui.speed = 1
     centerStage()
   }
@@ -1680,6 +1772,7 @@ function handleEvents(explanation) {
 }
 function closeDialog() {
   $('panel').close()
+  previous = performance.now()
   sceneAudio()
 }
 function restore(snapshot, rewinds = 0, checkpointState = snapshot, rewound = false) {
@@ -1741,7 +1834,7 @@ function restart(hard = s.hard, mode = s.mode) {
   ui.intel = false
   const edition = store.read('records')?.[mode + (hard ? 'X' : '')]?.clears || 0
   restore(initial(hard, mode, edition % 12))
-  ui.paused = !isClassic()
+  ui.paused = true
   store.write('auto', { s: checkpoint, rewinds: 0 })
   saveResume()
   refresh()
@@ -1776,6 +1869,7 @@ function dialog(tag, title, content, actions, locked = false) {
   sceneAudio()
 }
 function brief() {
+  planInput()
   if (s.hall) return !s.tick ? launchScene() : hallControl('board')
   if (s.returnTo) return districtPanel(s, dialog, transfer)
   if (!isClassic()) return dossier(s, dialog, help)
@@ -1806,6 +1900,7 @@ function brief() {
   )
 }
 function help() {
+  planInput()
   const current = $('base').hidden ? s : null
   if (current?.hall) return hallHelp(s, dialog, closeDialog)
   fieldManual(current, dialog, brief, () => {
@@ -1826,6 +1921,7 @@ function help() {
   })
 }
 function save() {
+  planInput()
   const persisted = store.write('manual', snapshot())
   closeDialog()
   if (persisted) note('已保存到此设备 · ' + clock(time()), 2)
@@ -1843,10 +1939,14 @@ function load(key) {
     if (item.selected?.length) multi(item.selected)
     if (isRail()) focusCar(carOf(s.team[ui.id].x), true)
     refresh()
-    if (!s.puzzle) note('已恢复 · ' + steps[s.stage].name + '，按播放继续。', 3)
+    if (!s.puzzle && item.pauseReason && item.pauseReason.tick === s.tick) {
+      ui.pauseReason = item.pauseReason
+      drawReason()
+    } else if (!s.puzzle) note('已恢复 · ' + steps[s.stage].name + '，按播放继续。', 3)
   } else if (key === 'manual') note('还没有手动存档。按 S 或打开行动菜单保存。', 3)
 }
 function menu() {
+  planInput()
   let manual = store.read('manual'),
     auto = store.read('auto')
   const slot = (data, key, name) =>
@@ -1867,6 +1967,7 @@ function menu() {
  <div class="group">
  <label>音乐<input type="range" id="music" min="0" max="1" step=".01" value="${prefs.music}"></label>
  <label>环境与音效<input type="range" id="effect" min="0" max="1" step=".01" value="${prefs.effect}"></label>
+ <label>关键时刻自动暂停<input type="checkbox" id="autoPause" ${prefs.autoPause ? 'checked' : ''}></label>
  <label>显示巡逻视野<input type="checkbox" id="cones" ${prefs.cones ? 'checked' : ''}></label>
  <label>雨滴效果<input type="checkbox" id="rain" ${prefs.rain ? 'checked' : ''}></label>
  </div>
@@ -1885,7 +1986,7 @@ function menu() {
       restart: () => confirmNew(s.hard),
     },
   )
-  for (let k of ['effect', 'music', 'cones', 'rain'])
+  for (let k of ['effect', 'music', 'autoPause', 'cones', 'rain'])
     $(k).oninput = () => {
       let el = $(k)
       if (el.type === 'checkbox') prefs[k] = el.checked
@@ -2140,6 +2241,7 @@ function controls() {
     view.home(s.stage)
     if (isRail()) focusCar(i, true)
   }
+  $('advance').onclick = advance
   $('pause').onclick = pause
   $('speed').onclick = () => {
     ui.speed = ui.speed === 1 ? 2 : ui.speed === 2 ? 0.5 : 1
@@ -2161,6 +2263,7 @@ function controls() {
     persist()
   }
   $('back').onclick = () => {
+    planInput()
     $('rewinds').hidden = !$('rewinds').hidden
     sceneAudio()
   }
@@ -2213,6 +2316,11 @@ function controls() {
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return
     if (drills?.active) return drills.keys(e)
     if ($('panel').open) {
+      if (e.code === 'KeyN' && $('advancePanel')) {
+        e.preventDefault()
+        closeDialog()
+        return
+      }
       if (
         (e.code === 'KeyD' && ($('railSeek') || $('tideSeek'))) ||
         (e.code === 'KeyT' && $('syncClock'))
@@ -2254,6 +2362,10 @@ function controls() {
       KeyV: nextPace,
       KeyB: compare,
       KeyT: schedule,
+      KeyN: advance,
+      Period: () => {
+        if (ui.paused && !forecast) runTo(s.tick + 3, '已推进 0.1 秒')
+      },
       KeyP: predict,
       KeyD: showMap,
       KeyE: showKit,
@@ -2313,9 +2425,10 @@ function controls() {
   })
   window.addEventListener('pagehide', saveResume)
   document.addEventListener('visibilitychange', () => {
+    if (document.hidden && !ui.paused && safe()) pause()
     if (document.hidden) saveResume()
-    if (document.hidden && !ui.paused && safe() && s.began != null) pause()
     previous = performance.now()
+    acc = 0
     sceneAudio()
     if (!document.hidden) audio.start()
   })
@@ -2325,6 +2438,7 @@ function controls() {
     previousMarkerKey = null
     if (drills?.active || !$('base').hidden) return
     if (view.z === 1 && !isRail()) view.home(s.stage)
+    frameDecision()
     view.paint(forecast ? peek(0) : s, { ...ui, cones: prefs.cones, rain: prefs.rain }, 0)
     markers()
   })
@@ -2339,7 +2453,9 @@ function frame(now) {
   if (!frozen()) {
     acc += dt * ui.speed
     while (acc >= DT && !frozen()) {
-      step(s)
+      const watch = prefs.autoPause && !ui.lesson && !ui.stop
+      const cues = watch ? stepWithCues(s) : null
+      if (!watch) step(s)
       audio.action(s, view, ui.id)
       acc -= DT
       if (s.events.length) handleEvents()
@@ -2349,10 +2465,18 @@ function frame(now) {
         hallControl('evidence')
       }
       if (s.tick % 8 === 0 && !s.end && !s.puzzle) history.save(s)
-      if (ui.stopTick && s.tick >= ui.stopTick && !frozen()) {
-        acc = 0
-        pause()
-        note('已到预定时刻 · 后续指令保留，可调整后继续。', 2.6)
+      if (ui.stop && s.tick >= ui.stop.tick && !frozen()) {
+        stopHere(ui.stop)
+      } else if (cues && !frozen()) {
+        const reason = cues.find((c) => c.automatic)
+        if (reason) stopHere(reason)
+        else if (ui.idleTick && ui.idleTick <= s.tick && idle(s))
+          stopHere({
+            key: 'rest',
+            tick: s.tick,
+            label: '已等候 12 秒',
+            hint: '可点「推进」选择接下来要等的时刻。',
+          })
       }
     }
   }

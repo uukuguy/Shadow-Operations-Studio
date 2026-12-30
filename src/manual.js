@@ -66,7 +66,7 @@ function basics(demo, classic) {
   return `<section class="quickStart">
   <div><b>01</b><span>选头像，点<span class="gold">金色标记</span>。队员会走过去，自动完成任务。蓝标是可选目标。</span></div>
   <div><b>02</b><span>保持暂停，切换队员继续下令。点「预演」先看 12 秒，返回规划后点「同步执行」。</span></div>
-  <div><b>03</b><span>避开<span class="red">红色视野</span>。有人起疑就换路线，或点顶部的回溯键退回几秒。</span></div>
+  <div><b>03</b><span>避开<span class="red">红色视野</span>。关键时刻会自动暂停。点时钟上的「推进」，可停在指定事件，思考不计时。</span></div>
   </section>${
     demo
       ? `<aside class="sample">
@@ -80,6 +80,7 @@ function basics(demo, classic) {
 }
 function cooperation() {
   return `<div class="tipsList">
+    <p><b>按事件推进　N</b>点时钟上的「推进」，选择要停下的事件，也能前进 1 帧、0.1 秒、1 秒或 5 秒。选定后将越过中间停点。暂停期间可完整部署，不计时、不扣分。</p>
     <p><b>先快后慢　V</b>点拐角，切到快跑。再追加终点，切到轻步。暂停时改末段，行动中改当前段。快跑会引来附近的巡逻员，轻步适合躲远处视线。</p>
     <p><b>等人，还是等时机　T</b>在「协同」里按半秒调整延迟，也可以让队员等琴声、隧道或平潮。倒计时结束才等信号，技能在执行时就会生效。</p>
     <p><b>走一段，再停一下　P</b>拖动预演滑块，点「执行至此」。队员会实际走到那一刻，自动暂停，保留后续指令。</p>
@@ -90,6 +91,7 @@ function shortcuts(classic) {
   const rows = [
     ['1 / 2 / 3　·　A', '选一人或全选'],
     ['空格　·　P', '暂停或执行，预演 12 秒'],
+    ['N　·　句点', '按事件推进，前进 0.1 秒'],
     ['Shift 点地面', '追加路线，最多 10 段'],
     ['右键　·　X', '清除指令或取消瞄准'],
     ['Tab　·　R', '情报视图，回溯 5 / 15 / 30 秒'],

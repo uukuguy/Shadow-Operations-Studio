@@ -2,7 +2,8 @@
 // Choose legal plans using the same timeline as the player, then actually
 // execute those orders and compare exact scene times and receipts.
 import assert from 'node:assert/strict'
-import { initial, step, launch, answer, report, DT } from '../src/simulation.js'
+import { stepWithCues } from '../src/tempo.js'
+import { initial, launch, answer, report, DT } from '../src/simulation.js'
 import { direct } from '../src/orders.js'
 import { points } from '../src/level.js'
 import { nav } from '../src/navigation.js'
@@ -61,7 +62,7 @@ function play(omit, hard, file, east, north) {
       if (o.key) actual.push({ key: o.key, at: (s.tick - start) * DT })
     }
     for (let i = 0; i < 1800 && s.stage === stage && !s.puzzle && !s.end; i++) {
-      step(s, onTask)
+      stepWithCues(s, onTask)
       s.events = []
     }
     assert.equal(s.tick - start, Math.round(t.until / DT))

@@ -115,7 +115,7 @@ export function transmission(s, dialog, home, close, help, explanation) {
   dialog(
     tag(s),
     steps[s.stage].name,
-    `${still != null ? photo(still) : ''}<div class="cueLine">${subtitle}　·　${s.hard ? '专家' : '标准'}　·　${caption(s)}</div>${explanation ? '<p class="verified">' + icon('check', 15) + explanation + '</p>' : ''}${say(speaker, briefing(s))}<p class="tipline">${hint(s)}</p>
+    `${still != null ? photo(still) : ''}<div class="cueLine">${subtitle}　·　${s.hard ? '专家' : '标准'}　·　${caption(s)}</div>${explanation ? '<p class="verified">' + icon('check', 15) + explanation + '</p>' : ''}${say(speaker, briefing(s))}<p class="tipline">${hint(s)}${n === 1 ? '　点时钟的「推进」可按事件暂停，思考不计时。' : ''}</p>
  <div class="row"><button data-do="home">主菜单</button><button data-do="help">操作指南</button><button class="primary" data-do="deploy">布置行动　→</button></div>`,
     { home, help, deploy: close },
   )
