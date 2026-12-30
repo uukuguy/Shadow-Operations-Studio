@@ -8404,3 +8404,96 @@ dialog:has(#handbook) {
     font-size: 14px;
   }
 }
+.tile.hearing .art,
+.foIntroArt.hearing,
+.frame-17 i {
+  background:
+    linear-gradient(0deg, #0717229e, transparent 60%),
+    url(assets/chamber.webp) center 32% / cover no-repeat;
+}
+.pressNote,
+.inkQuote {
+  margin: 14px 0;
+  padding: 15px 14px;
+  border-left: 3px solid #eaca8a;
+  background: #1f3137;
+  color: #eaca8a;
+  line-height: 1.65;
+  font-size: 14px;
+}
+.inkQuote em {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  color: var(--a);
+  font-style: normal;
+}
+.pressNote p,
+.inkQuote p {
+  margin: 4px 0 0;
+  color: #efeee6;
+}
+.pressLedger {
+  display: grid;
+  gap: 2px;
+  margin-top: 12px;
+  font-size: 13px;
+  color: #abc7d4;
+}
+.pressLedger div {
+  display: grid;
+  grid-template-columns: minmax(102px, 1.7fr) repeat(3, 1fr);
+  gap: 2px;
+}
+.pressLedger span,
+.pressLedger b {
+  display: grid;
+  place-items: center;
+  background: #142c3c;
+  padding: 4px 0;
+}
+.pressLedger b {
+  justify-content: left;
+  padding-left: 10px;
+  color: #daf3f6;
+}
+.pressLedger .ok {
+  background: #0e4043;
+  color: #74fcdc;
+}
+.pressLedger .stay {
+  background: #533d2a;
+  color: #ffdc9d;
+}
+.pressLedger .issue {
+  background: #5a2529;
+  color: #ffb7a9;
+}
+.pressLedger .seal {
+  background: #50364a;
+  color: #ffc7e2;
+}
+.pressWhy {
+  font-size: 12px;
+  line-height: 1.55;
+  color: #ffc099;
+  margin: 9px 0;
+}
+#fieldOps[data-mode='hearing'] .foOpts button {
+  padding-inline: 3px;
+}
+@media (max-width: 700px), (max-height: 740px) {
+  .pressLedger {
+    margin-top: 6px;
+    font-size: 12px;
+  }
+  .pressLedger span,
+  .pressLedger b {
+    padding-block: 2px;
+  }
+  .pressNote,
+  .inkQuote {
+    font-size: 13px;
+    padding: 8px;
+    margin: 8px 0;
+  }
+}

@@ -38,7 +38,7 @@ import {
 } from './cinematography.js'
 const bad = '#ff7d70',
   sky = '#9fddff'
-const uniforms = { gu: 44, duan: 45, lin: 43, ward: 42, xu: 48 }
+const uniforms = { gu: 44, duan: 45, lin: 43, ward: 42, xu: 48, shen: 57 }
 const key = (x) => (x.role === 'duan' ? 36 : 37)
 const beat = (n, a, max) => Math.round(clip(a / max) * (n - 1))
 export function pressFrame(a, t, goal = null) {

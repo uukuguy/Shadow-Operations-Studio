@@ -172,11 +172,52 @@ try {
   await choose('sign', '沈澜交日志')
   await stop(4)
   await perfect()
+  await dlg('next')
+  await p.locator('#fieldDialog[open][data-mode="hearing"]').waitFor()
+  assert.match(await label('#fieldDialog'), /顾南桥接受复核，许晴代他出席/)
+  assert.match(await label('#fieldDialog'), /沈澜带来了值班日志/)
+  await deploy('hearing')
+  await checkSize()
+  await shot('desk')
+  await pick('lead', 0)
+  await stop(1)
+  await shot('objection')
+  assert.match(await label('#foCustom'), /许晴/)
+  assert.match(await label('#foCustom'), /沈澜/)
+  for (const [link, seal, phase] of [
+    [0, 0, 1],
+    [1, 1, 2],
+    [2, 2, 2],
+    [0, 0, 3],
+  ]) {
+    await pick('link', link)
+    await pick('seal', seal)
+    assert.match(await label('#foCue'), /无退件/)
+    if (link === 1) {
+      await shot('paired')
+      await op('plan')
+      await p.clock.fastForward(1359)
+      await press('#fieldDialog .primary[data-op="close"]')
+      await idle()
+    }
+    await stop(phase)
+    if (link === 1) await resume()
+    if (link === 2) await checkSize()
+  }
+  await checkSize()
+  await shot('red-pencil')
+  await press('#foCustom [data-seek]:nth-child(2)')
+  await press('#fieldDialog .primary[data-op="close"]')
+  await pick('verdict', hard ? 2 : 0)
+  await stop(3)
+  await perfect()
+  assert.match(await label('#fieldDialog'), hard ? /头版留白/ : /许晴执笔/)
+  await shot('ending')
   await dlg('home')
   await press('#home-archive')
   const logs = p.locator('#archiveList option')
   const names = await logs.allTextContents()
-  for (const key of ['第三个我', '灯灭以后']) {
+  for (const key of ['第三个我', '灯灭以后', '回声之前']) {
     const index = names.findIndex((x) => x.includes(key))
     assert.ok(index >= 0)
     await p.selectOption('#archiveList', { index })
@@ -189,7 +230,7 @@ try {
   assert.deepEqual(errors, [])
   assert.equal(requests.length, 1)
   console.log(
-    'Offline max scores across 10–11, contacts, saved orders, archive replay, phone and desktop pause checks',
+    'Offline max scores across 10–12, contacts, saved orders, archive replay, phone and desktop pause checks',
     viewport,
     hard,
   )

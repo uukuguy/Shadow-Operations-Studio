@@ -25,25 +25,28 @@ export class Sound {
     this.tram.src = 'assets/tram.mp3'
     this.summit = [loop('assets/afterimage.mp3'), loop('assets/foyer.mp3')]
     this.rehearsal = [loop('assets/velvet.mp3'), this.summit[1]]
+    this.hearing = [loop('assets/echo.mp3'), this.summit[1]]
     this.update(false, false)
   }
   scene(mode) {
     const pair =
-      mode === 'beacon'
-        ? this.beacon
-        : mode === 'rehearsal'
-          ? this.rehearsal
-          : mode === 'aperture'
-            ? this.aperture
-            : mode === 'oriole' || mode === 'letters'
-              ? this.oriole
-              : mode === 'summit' || mode === 'foundry'
-                ? this.summit
-                : mode === 'tide' || mode === 'ferry'
-                  ? this.coast
-                  : mode === 'rail'
-                    ? this.rail
-                    : this.street
+      mode === 'hearing'
+        ? this.hearing
+        : mode === 'beacon'
+          ? this.beacon
+          : mode === 'rehearsal'
+            ? this.rehearsal
+            : mode === 'aperture'
+              ? this.aperture
+              : mode === 'oriole' || mode === 'letters'
+                ? this.oriole
+                : mode === 'summit' || mode === 'foundry'
+                  ? this.summit
+                  : mode === 'tide' || mode === 'ferry'
+                    ? this.coast
+                    : mode === 'rail'
+                      ? this.rail
+                      : this.street
     if (pair[0] === this.music) return
     this.tram.pause()
     this.music.pause()
@@ -94,7 +97,19 @@ export class Sound {
     }
     const sounds = this.foley
     const o = s.ops
-    for (const a of [...s.team, ...[o.g, o.w, o.ward, o.duan].filter(Boolean)]) {
+    if (s.mode === 'hearing') {
+      if (!o.phase && [13, 21].includes(s.tick - o.from))
+        sounds.emit(ctx, 'paper', gain * 0.21, (o.plan.lead - 1) * 0.58, 1.13)
+      if (o.trip?.hand === s.tick) sounds.emit(ctx, 'lever', gain * 0.15, 0, 0.87)
+      if (o.trip?.ready != null && s.tick - o.trip.ready === 57 && o.trip.ink)
+        sounds.emit(ctx, 'stamp', gain * 0.23, (o.plan.seal - 1) * 0.6, 0.92)
+      if (o.stampAt === s.tick) sounds.emit(ctx, 'catch', gain * 0.12, -0.17, 0.77)
+    }
+    for (const a of [
+      ...s.team,
+      ...(o.guests || []),
+      ...[o.g, o.w, o.ward, o.duan, o.xu].filter(Boolean),
+    ]) {
       const pan = a.x / 793 - 1
       if (a.stepAt === s.tick)
         sounds.emit(
