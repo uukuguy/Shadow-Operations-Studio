@@ -1,0 +1,10 @@
+import { oriole } from './oriole.js'
+// A single index drives mission select, save migration, the archive, and
+// the sequential campaign link. A fresh file can enter any operation.
+export const episodes = [oriole]
+episodes.forEach((m, i) => {
+  m.next = episodes[i + 1]
+})
+export const files = Object.fromEntries(episodes.map((m) => [m.key, m]))
+export const episode = (s) => files[s.mode]
+export const nextFile = (s) => episodes.find((m) => m.number === (s.hall ? 5 : episode(s).number + 1))

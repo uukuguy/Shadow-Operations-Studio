@@ -6602,3 +6602,1368 @@ dialog:has(#handbook) {
     max-width: 31vw;
   }
 }
+
+/* Field operations. The stage and transport never scroll out of view.
+   On narrow displays the decision column becomes a bottom tray. */
+.tile.oriole .art,
+.foIntroArt.oriole,
+.frame-10 i {
+  background:
+    linear-gradient(0deg, #071722a6, transparent 65%),
+    url(assets/boulevard.webp) center 24% / cover no-repeat;
+}
+#fieldOps,
+#fieldDialog {
+  --ink: #0b1924;
+  --teal: #61f1dc;
+  --gold: #ffd080;
+  --hair: #c0e4ff25;
+  --dim: #a8bfce;
+  --nav: #101f2b;
+  --button: #193043;
+  --op-pad: clamp(13px, 1.34vw, 24px);
+  font-size: 14px;
+}
+#fieldOps {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  background: radial-gradient(ellipse at 24% 30%, #153142, #04121c 78%);
+  display: flex;
+  flex-direction: column;
+  color: #f1f6fa;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+}
+.foTop,
+.foBottom,
+.foBar,
+.foSteps,
+.foCast,
+.foShortcuts,
+.foView,
+.foActions,
+.foTransport,
+.foExecute,
+.foQuote,
+.foPrefs label,
+.foStats,
+.foScore,
+.foHint,
+.foTimeLine,
+.foAwards > div {
+  display: flex;
+  align-items: center;
+}
+.foTop {
+  background: linear-gradient(100deg, #0d2331, #071621);
+  height: clamp(56px, 8vh, 80px);
+  flex: none;
+  border-bottom: 1px solid var(--hair);
+  padding: 0 var(--op-pad);
+  justify-content: space-between;
+  gap: 12px;
+}
+.foTitle {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  text-align: left;
+  gap: 2px 8px;
+  line-height: 1.07;
+}
+.foTitle .stripes {
+  margin: 0;
+  width: 22px;
+  height: 8px;
+}
+#foNo,
+.foCaption,
+#foKicker {
+  font: 700 12px var(--mono);
+  color: var(--teal);
+  letter-spacing: 0.105em;
+}
+#foName {
+  font-weight: 800;
+  font-size: clamp(19px, 1.6vw, 25px);
+  letter-spacing: 0.15em;
+  grid-column: span 2;
+}
+.foSteps {
+  gap: clamp(15px, 2.1vw, 38px);
+  justify-content: center;
+}
+.foSteps span {
+  display: flex;
+  align-items: center;
+  color: #7893a6;
+  gap: 8px;
+  font-size: 13px;
+}
+.foSteps i,
+.foSteps b {
+  font-weight: 500;
+}
+.foSteps i {
+  font: 600 11px var(--mono);
+  border-bottom: 2px solid currentColor;
+  padding: 6px 2px;
+  opacity: 0.78;
+}
+.foSteps .on {
+  color: var(--a);
+}
+.foSteps .on b {
+  font-weight: 700;
+}
+.foSteps .past {
+  color: #a2bcc7;
+}
+.foBar,
+.foShortcuts {
+  gap: 6px;
+}
+.foBar button,
+.foView button,
+.foShortcuts button,
+.foExecute button,
+.foTransport button,
+.foInner [data-op='close'] {
+  border: 1px solid var(--hair);
+  background: #102531cc;
+  color: #e2eff3;
+  border-radius: 5px;
+  height: 36px;
+  min-width: 36px;
+}
+.foBar button#foTime {
+  font: 600 15px var(--mono);
+  color: var(--a);
+  padding: 0 10px;
+  letter-spacing: 0.01em;
+}
+.foBar #foSpeed {
+  font: 700 14px var(--mono);
+}
+#fieldOps button:hover:not(:disabled),
+#fieldOps button.on,
+.foInner button:hover:not(:disabled) {
+  color: var(--teal);
+  border-color: #66fce2a6;
+  background-color: #18404a;
+}
+.foBody {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(320px, 25.8vw, 438px);
+}
+.foScene {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  justify-content: center;
+  overflow: hidden;
+  position: relative;
+}
+#foStageFrame {
+  position: relative;
+  min-height: 0;
+  max-height: 100%;
+  aspect-ratio: 1586/992;
+  width: 100%;
+  margin: auto;
+  overflow: hidden;
+  isolation: isolate;
+}
+#foStage {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  cursor: crosshair;
+}
+#foStageFrame:after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  inset: 0;
+  box-shadow:
+    inset 0 0 0 1px #cee6f511,
+    inset 0 0 30px #04131b27;
+}
+.foStatus,
+.foView,
+#foToast {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  top: 14px;
+  left: 15px;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+.foStatus {
+  pointer-events: none;
+}
+.foStatus span,
+#foToast {
+  background: #061827dd;
+  border: 1px solid #d3e8ee3b;
+  color: #e9eff4;
+  padding: 8px 11px;
+  border-radius: 4px;
+  box-shadow: 0 3px 12px #00122129;
+}
+.foStatus #foStatus {
+  color: var(--gold);
+}
+#fieldOps[data-running='1'] #foStatus {
+  color: var(--a);
+}
+#foStatus:before {
+  display: inline-block;
+  content: '';
+  border-radius: 50%;
+  border: 1px solid currentColor;
+  background: currentColor;
+  width: 5px;
+  height: 5px;
+  margin-right: 7px;
+  vertical-align: 2px;
+}
+.foView {
+  inset: auto 14px 14px auto;
+  gap: 4px;
+}
+.foView button {
+  background: #071925da;
+}
+#foToast {
+  inset: auto auto 10% 50%;
+  pointer-events: none;
+  max-width: 75%;
+  width: max-content;
+  transform: translateX(-50%);
+  color: var(--a);
+  font-size: 14px;
+  z-index: 3;
+}
+.foBottom {
+  min-height: clamp(69px, 10vh, 106px);
+  padding: 9px var(--op-pad);
+  border-top: 1px solid var(--hair);
+  gap: clamp(10px, 1.4vw, 25px);
+  background: linear-gradient(0deg, #0d1e2a, #0a1924);
+  flex: none;
+  justify-content: space-between;
+}
+.foCast {
+  gap: 7px;
+}
+.foCast button {
+  position: relative;
+  box-sizing: border-box;
+  overflow: hidden;
+  display: block;
+  border: 1px solid #bddde333;
+  border-bottom: 2px solid var(--team);
+  border-radius: 4px;
+}
+.foAvatar {
+  display: block;
+  flex: none;
+  width: clamp(46px, min(6.3vw, 8.2vh), 79px);
+  aspect-ratio: 1;
+  background: url(assets/team.webp) var(--pos) center/300% 100%;
+  border-radius: 3px;
+}
+.foCast b {
+  display: block;
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  color: var(--team);
+  text-shadow: 0 1px 3px #092239;
+  padding: 15px 0 4px;
+  background: linear-gradient(transparent, #05101ae8 72%);
+}
+#foFeed {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  max-width: 460px;
+  text-align: left;
+  line-height: 1.75;
+  font-size: clamp(11px, 0.86vw, 14px);
+  color: #c3d2da;
+}
+#foFeed div {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#foFeed time,
+#foJournal time,
+.foLine time,
+.foTimeLine b {
+  font: 500 0.95em var(--mono);
+  color: #8ba6b8;
+  margin-right: 10px;
+}
+#foFeed div.t1 b,
+.foLine.t1 b {
+  color: var(--teal);
+}
+#foFeed div.t2 b,
+.foLine.t2 b {
+  color: #b7dfff;
+}
+#foFeed div.t3 b,
+.foLine.t3 b {
+  color: var(--gold);
+}
+.foShortcuts button,
+.foExecute button {
+  padding: 0 12px;
+  font-weight: 600;
+  font-size: 13px;
+}
+.foRail {
+  min-height: 0;
+  border-left: 1px solid var(--hair);
+  background: linear-gradient(163deg, #162d3d 1%, #0d202d 32%, #0a1823);
+  display: flex;
+  flex-direction: column;
+  box-shadow: -4px 0 22px #020f1938;
+  z-index: 2;
+}
+.foScroll {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #385060 transparent;
+  padding: var(--op-pad);
+  flex: 1;
+  min-height: 0;
+}
+#foKicker {
+  font-size: 11px;
+  color: #86e2d7;
+  letter-spacing: 0.12em;
+}
+#foPhase {
+  font-size: clamp(22px, 1.7vw, 29px);
+  margin: 6px 0 7px;
+  letter-spacing: 0.05em;
+  line-height: 1.3;
+}
+#foLead,
+#foCue {
+  line-height: 1.66;
+  font-size: 14px;
+  color: #c7d9e2;
+}
+#foLensBtn {
+  width: 100%;
+  overflow: hidden;
+  display: block;
+  padding: 0;
+  margin: 15px 0 12px;
+  border-radius: 4px;
+  background: #203544;
+  aspect-ratio: 100/47;
+  box-shadow: 0 4px 21px #07202c56;
+  cursor: zoom-in;
+}
+#foLens {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.spot #foLensBtn {
+  position: absolute;
+  left: 2%;
+  top: 12%;
+  width: min(44vw, 690px);
+  z-index: 7;
+  outline: 3px solid #e8f4ff7d;
+  box-shadow: 0 10px 40px #02111bbb;
+  cursor: zoom-out;
+}
+.foTask {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--gold);
+  margin: 17px 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.foTask:before {
+  content: '';
+  height: 9px;
+  width: 9px;
+  display: block;
+  transform: rotate(45deg);
+  border: 2px solid currentColor;
+  box-sizing: border-box;
+}
+.foRow {
+  margin: 11px 0 15px;
+}
+.foLabel {
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--team);
+  margin: 0 0 8px;
+  line-height: 1.56;
+}
+.foLabel span {
+  display: block;
+  font-weight: 400;
+  color: var(--dim);
+  font-size: 13px;
+  letter-spacing: 0;
+}
+.foOpts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.foOpts button {
+  border-radius: 4px;
+  border: 1px solid #8ba9bc43;
+  padding: 10px 9px;
+  background: var(--button);
+  font-weight: 600;
+  color: #e2eef4;
+  flex: 1;
+  font-size: 14px;
+  min-height: 40px;
+}
+.foOpts button[aria-pressed='true'] {
+  background: #123e43;
+  color: var(--a);
+  border-color: #64fadaad;
+  box-shadow: inset 0 -2px var(--a);
+}
+.foOpts button[aria-pressed='true']:disabled {
+  opacity: 0.92;
+}
+#foCue {
+  color: #ffd894;
+  font-size: 13px;
+  border-top: 1px solid var(--hair);
+  padding: 13px 0 0;
+  margin-top: 12px;
+}
+#foCue:empty,
+#foLead:empty,
+.foTask:empty {
+  display: none;
+}
+.foExecute {
+  gap: 9px;
+  padding: 14px var(--op-pad);
+  border-top: 1px solid var(--hair);
+  background: #081823;
+  flex: none;
+  box-shadow: 0 -5px 23px #07131b36;
+}
+.foExecute button {
+  height: 46px;
+}
+#fieldOps .foExecute .primary,
+#fieldDialog button.primary {
+  background: var(--teal);
+  color: #052327;
+  font-weight: 800;
+  font-size: 16px;
+  border-color: var(--a);
+  letter-spacing: 0.04em;
+}
+#fieldOps .foExecute .primary {
+  flex: 1;
+}
+#fieldOps[data-running='1'] .foExecute .primary {
+  background: #ffe1a6;
+  border-color: var(--gold);
+}
+#fieldOps .foExecute .primary:hover,
+#fieldDialog button.primary:hover {
+  background: #99ffed;
+  color: #071c26;
+}
+#fieldDialog {
+  padding: 0;
+  width: min(820px, 94vw);
+  max-width: 97vw;
+  max-height: min(94dvh, 1050px);
+  background: linear-gradient(125deg, #102938, #0c1924);
+  border: 1px solid #78b1c566;
+  border-radius: 8px;
+  box-shadow: 0 18px 92px #0009;
+  scrollbar-width: thin;
+  scrollbar-color: #39586a transparent;
+}
+#fieldDialog::backdrop {
+  background: #030d17ac;
+  backdrop-filter: blur(5px);
+}
+.foInner {
+  padding: clamp(19px, 2vw, 36px);
+  position: relative;
+}
+.foInner > [data-op='close'] {
+  position: absolute;
+  top: 16px;
+  right: 15px;
+  padding: 0;
+}
+.foInner h2 {
+  font-size: clamp(23px, 2.3vw, 35px);
+  letter-spacing: 0.08em;
+  line-height: 1.4;
+  margin: 6px 0 15px;
+}
+.foInner p {
+  font-size: 15px;
+  line-height: 1.72;
+  margin: 8px 0;
+  color: #dbebf0;
+}
+.foIntroArt {
+  height: clamp(105px, 19vh, 245px);
+  position: relative;
+  overflow: hidden;
+  border-radius: 4px;
+  margin: 0 0 17px;
+  box-shadow: 0 4px 21px #06131c6b;
+}
+.foIntroArt span {
+  position: absolute;
+  bottom: 15px;
+  left: 20px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+}
+.foIntroGrid,
+.foSummary {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  gap: 23px;
+}
+.foIntroGrid b,
+.foFact b,
+.foInner b {
+  color: var(--a);
+}
+.foIntroGrid p {
+  margin-top: 0;
+}
+.foQuote {
+  gap: 12px;
+  border-top: 1px solid var(--hair);
+  padding-top: 15px;
+  margin: 12px 0;
+}
+.foQuote .foAvatar {
+  width: 63px;
+  border-bottom: 2px solid var(--team);
+}
+.foQuote p {
+  margin: 4px 0 0;
+  line-height: 1.6;
+  font-size: 14px;
+}
+.foQuote b {
+  color: var(--gold);
+}
+.foObjectives {
+  padding: 15px 18px;
+  background: #04141f88;
+  border-radius: 4px;
+}
+.foObjectives > p {
+  margin: 6px 0 12px;
+}
+.foObjectives .foFact {
+  padding: 0 0 5px;
+}
+.foObjectives .foFact b {
+  font-size: 13px;
+  color: #cedfeb;
+  margin-right: 6px;
+}
+.foObjectives .foFact p {
+  font-size: 13px;
+  display: inline;
+  color: #90aebe;
+  line-height: 1.66;
+}
+.foActions,
+.foHint {
+  margin-top: 16px;
+  gap: 9px;
+}
+.foActions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.foActions button,
+.foMenu button {
+  font-size: 14px;
+  min-height: 42px;
+  padding: 10px 16px;
+  border: 1px solid var(--hair);
+  background: #162e3e;
+  border-radius: 4px;
+}
+.foHint,
+.foKeymap,
+.foStats,
+.foInner .foHook {
+  color: var(--gold);
+  font-size: 14px;
+  padding: 13px 0;
+  border-top: 1px solid var(--hair);
+}
+.foFacts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 14px 0;
+}
+.foFacts .foFact,
+.foDocs .foFact {
+  background: #051723b0;
+  border-left: 2px solid #75f2db88;
+  padding: 13px;
+}
+.foFact p {
+  font-size: 14px;
+  line-height: 1.67;
+  margin: 4px 0 0;
+  color: #c4d7e4;
+}
+.foDocs .foFact {
+  margin: 8px 0;
+  padding: 10px;
+}
+.foDocs .foFact p {
+  font-size: 13px;
+}
+.foMenu {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.foPrefs label {
+  justify-content: space-between;
+  margin: 14px 0;
+}
+.foPrefs input {
+  accent-color: var(--a);
+  width: 56%;
+}
+.foScore {
+  font: 700 18px var(--mono);
+  color: var(--a);
+  gap: 13px;
+  line-height: 1.5;
+}
+.foScore strong {
+  font-size: 57px;
+  color: var(--b);
+}
+.foScore small {
+  margin-left: auto;
+  color: #a7c0cf;
+  font-size: 13px;
+}
+.foAwards {
+  background: #0718249e;
+  padding: 6px 14px;
+  border-radius: 4px;
+}
+.foAwards > div {
+  padding: 11px 0;
+  border-bottom: 1px solid var(--hair);
+  gap: 7px;
+}
+.foAwards > div:last-child {
+  border-bottom: none;
+}
+.foAwards > div b {
+  color: var(--dim);
+}
+.foAwards > div.got b,
+.foAwards > div.got {
+  color: var(--a);
+}
+.foAwards span {
+  color: #b6ceda;
+  margin-left: auto;
+  text-align: right;
+  font-size: 12px;
+  max-width: 62%;
+}
+.foStats {
+  font-size: 13px;
+}
+#fieldDialog[data-page='review'] {
+  width: min(1120px, 96vw);
+}
+.foPlayback {
+  display: grid;
+  grid-template-columns: 1.98fr 1fr;
+  gap: 18px;
+}
+.foPlayback > div {
+  min-width: 0;
+}
+#foMovie,
+#foDemo,
+#foFaces {
+  width: 100%;
+  display: block;
+  border-radius: 3px;
+}
+#foDemo {
+  max-height: 42vh;
+  object-fit: contain;
+  background: #051726;
+}
+.foTimeLine {
+  gap: 7px;
+  justify-content: space-around;
+  margin: 12px 0;
+  text-align: center;
+}
+.foTimeLine span {
+  font-size: 13px;
+}
+.foTimeLine b {
+  display: block;
+  margin: 6px 0 0;
+}
+.foTimeLine .lit,
+.foTimeLine .lit b {
+  color: var(--teal);
+}
+.foTransport {
+  gap: 9px;
+  margin: 10px 0 14px;
+}
+.foTransport button {
+  padding: 0;
+}
+.foTransport input {
+  min-width: 28px;
+  flex: 1;
+  accent-color: var(--a);
+}
+.foTransport output {
+  font: 600 14px var(--mono);
+  color: var(--gold);
+}
+.foPlaybackAside {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+#foJournal,
+.foLog {
+  position: relative;
+  overflow: auto;
+  max-height: 44vh;
+  scrollbar-width: thin;
+  scrollbar-color: #345364 transparent;
+}
+#foJournal {
+  flex: 1;
+  min-height: 0;
+  height: 0;
+  background: #0514219c;
+}
+.foInner button.foLine,
+.foInner button.foStop {
+  border: 0;
+  background: transparent;
+  border-bottom: 1px solid var(--hair);
+  border-radius: 0;
+  display: flex;
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+  white-space: normal;
+  padding: 11px;
+  line-height: 1.58;
+  font-size: 14px;
+}
+.foInner button.foLine.current,
+.foInner button.foLine:hover,
+.foInner button.foStop:hover {
+  background: #163d49;
+  color: var(--teal);
+}
+.foInner button.foLine small {
+  display: block;
+  color: #acc1cf;
+  margin-top: 2px;
+}
+.foLine time,
+.foStop time {
+  font: 600 13px var(--mono);
+  color: var(--gold);
+  white-space: nowrap;
+}
+.foInner button.foStop span {
+  margin-left: auto;
+}
+#foTranscript {
+  min-height: 61px;
+}
+
+@media (max-height: 820px), (max-width: 1110px) {
+  #fieldOps {
+    --op-pad: 14px;
+  }
+  .foTop {
+    height: 55px;
+  }
+  .foSteps {
+    gap: 12px;
+  }
+  .foSteps span {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .foSteps span:not(.on) b {
+    display: none;
+  }
+  #foPhase {
+    font-size: 21px;
+    margin: 4px 0 5px;
+  }
+  #foLead,
+  .foLabel,
+  .foTask,
+  .foOpts button {
+    font-size: 13px;
+  }
+  .foLabel span,
+  #foCue {
+    font-size: 12px;
+  }
+  .foRow {
+    margin: 8px 0;
+  }
+  .foTask {
+    margin: 11px 0 8px;
+  }
+  .foOpts button {
+    padding: 7px;
+    min-height: 35px;
+  }
+  #foLensBtn {
+    margin: 9px 0;
+  }
+  .foBottom {
+    min-height: 60px;
+    padding: 7px 14px;
+  }
+  .foShortcuts button {
+    padding: 0 8px;
+  }
+  .foExecute {
+    padding: 10px 14px;
+  }
+  .foExecute button {
+    height: 40px;
+  }
+}
+@media (max-width: 1010px) {
+  .foBar,
+  .foCast,
+  .foShortcuts {
+    gap: 4px;
+  }
+  .foShortcuts span {
+    display: none;
+  }
+  .foTop {
+    padding: 0 8px;
+  }
+  .foSteps {
+    gap: 8px;
+  }
+  .foBody {
+    grid-template-columns: minmax(0, 1fr) 288px;
+  }
+  .foBar button,
+  .foShortcuts button,
+  .foView button {
+    min-width: 32px;
+    height: 32px;
+  }
+  .foStatus {
+    top: 8px;
+    left: 8px;
+  }
+  .foView {
+    bottom: 8px;
+    right: 8px;
+  }
+  .foStatus span {
+    padding: 6px 8px;
+  }
+  #foPlace {
+    display: none;
+  }
+  #foToast {
+    bottom: 24%;
+    font-size: 12px;
+  }
+  .foBottom {
+    padding-inline: 9px;
+  }
+}
+@media (max-width: 790px), (max-height: 500px) {
+  .foSteps {
+    display: none;
+  }
+  .foInner .foActions button {
+    font-size: 13px;
+    min-height: 38px;
+    padding: 9px 11px;
+  }
+  .foActions {
+    gap: 6px;
+  }
+  .foIntroArt {
+    height: 126px;
+  }
+  .foInner h2 {
+    margin-bottom: 10px;
+  }
+  .foInner p,
+  .foInner .foFact p {
+    font-size: 13px;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .foTop {
+    height: 43px;
+  }
+  .foTitle {
+    display: flex;
+  }
+  #foName {
+    font-size: 17px;
+  }
+  #foNo {
+    font-size: 10px;
+  }
+  .foBody {
+    grid-template-columns: minmax(0, 1fr) clamp(228px, 36vw, 315px);
+  }
+  .foBottom {
+    min-height: 42px;
+    height: 44px;
+    padding: 3px 7px;
+  }
+  .foBottom .foAvatar {
+    width: 33px;
+  }
+  .foCast b {
+    font-size: 10px;
+    padding: 9px 0 0;
+  }
+  #foFeed {
+    line-height: 1.52;
+    font-size: 10px;
+  }
+  #foFeed div:first-child:not(:only-child) {
+    display: none;
+  }
+  #foKicker,
+  .foLabel span {
+    display: none;
+  }
+  .foRail .foScroll {
+    padding: 8px 11px;
+  }
+  .foRail #foPhase {
+    font-size: 16px;
+    margin: 0 0 2px;
+  }
+  #foLead,
+  .foTask,
+  .foLabel,
+  #foCue {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  .foTask {
+    margin: 5px 0;
+  }
+  .foLabel {
+    margin: 0 0 4px;
+  }
+  .foOpts button {
+    font-size: 12px;
+    padding: 6px;
+    min-height: 32px;
+  }
+  #foLensBtn {
+    width: 56%;
+    margin: 5px auto;
+  }
+  .spot #foLensBtn {
+    width: 52vw;
+    top: 15%;
+  }
+  .foExecute {
+    padding: 5px 8px;
+    gap: 6px;
+  }
+  .foExecute button {
+    height: 34px;
+    font-size: 12px;
+  }
+  #fieldOps .foExecute .primary {
+    font-size: 14px;
+  }
+  .foInner {
+    padding: 14px;
+  }
+  .foIntroArt {
+    height: 88px;
+  }
+  .foInner .foActions {
+    position: sticky;
+    bottom: 0;
+    padding: 6px 0;
+    background: #0b1b26fc;
+  }
+  .foView {
+    gap: 3px;
+  }
+  .foBar button {
+    height: 30px;
+    min-width: 30px;
+  }
+  .foStatus span {
+    font-size: 10px;
+  }
+}
+@media (max-width: 740px) and (orientation: portrait), (max-aspect-ratio: 5/6) {
+  .foBody {
+    display: flex;
+    flex-direction: column;
+  }
+  .foScene {
+    flex: none;
+  }
+  .foTop {
+    height: 51px;
+    gap: 4px;
+  }
+  .foSteps {
+    display: none;
+  }
+  .foTitle {
+    gap: 2px 4px;
+  }
+  #foNo {
+    font-size: 9px;
+    letter-spacing: 0.03em;
+  }
+  .foTitle .stripes {
+    width: 13px;
+    height: 7px;
+  }
+  #foName {
+    font-size: 17px;
+    letter-spacing: 0.08em;
+  }
+  .foBar button {
+    height: 32px;
+    min-width: 31px;
+  }
+  .foBar button#foTime {
+    font-size: 12px;
+    padding: 0 6px;
+  }
+  .foBar button[data-op='undo'],
+  .foBar button[data-op='audio'] {
+    display: none;
+  }
+  .foRail {
+    flex: 1;
+    min-height: 0;
+    border-left: 0;
+    border-top: 1px solid var(--hair);
+  }
+  .foBottom {
+    height: 53px;
+    min-height: 51px;
+    padding: 4px 9px;
+    gap: 8px;
+  }
+  .foCast .foAvatar {
+    width: 38px;
+  }
+  .foCast b {
+    font-size: 10px;
+    padding: 10px 0 1px;
+  }
+  #foFeed {
+    font-size: 11px;
+    line-height: 1.6;
+  }
+  #foFeed time {
+    display: none;
+  }
+  #foFeed div:first-child:not(:only-child) {
+    display: none;
+  }
+  .foView {
+    right: 6px;
+    bottom: 6px;
+    gap: 3px;
+  }
+  .foView button {
+    height: 29px;
+    min-width: 29px;
+  }
+  .foStatus {
+    top: 6px;
+    left: 6px;
+  }
+  .foStatus #foStatus {
+    font-size: 10px;
+    padding: 5px 7px;
+  }
+  #foStageFrame {
+    aspect-ratio: 1586/992;
+  }
+  .foRail .foScroll {
+    padding: 12px 15px;
+  }
+  #foKicker {
+    font-size: 10px;
+    letter-spacing: 0.06em;
+  }
+  .foRail #foPhase {
+    font-size: 18px;
+    letter-spacing: 0.02em;
+    margin: 3px 0;
+  }
+  #foLead,
+  .foLabel,
+  .foTask {
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  .foRail .foScroll:has(#foLensBtn:not([hidden])) :is(#foLead, #foPhase, #foKicker) {
+    max-width: 54%;
+  }
+  .foRail .foScroll {
+    position: relative;
+  }
+  #foLensBtn {
+    position: absolute;
+    right: 13px;
+    top: 13px;
+    width: 41%;
+    margin: 0;
+  }
+  .spot #foLensBtn {
+    position: fixed;
+    left: 4%;
+    top: 13%;
+    width: 92vw;
+  }
+  #foForm {
+    clear: both;
+  }
+  .foTask {
+    margin: 8px 0 6px;
+  }
+  .foRow {
+    margin: 7px 0 11px;
+  }
+  .foLabel {
+    margin: 0 0 6px;
+  }
+  .foLabel span {
+    display: inline;
+    margin-left: 8px;
+  }
+  .foOpts button {
+    padding: 8px;
+    min-height: 38px;
+  }
+  .foExecute {
+    padding: 8px 13px;
+  }
+  #fieldDialog .foInner {
+    padding: 17px;
+  }
+  .foIntroGrid,
+  .foSummary,
+  .foFacts,
+  .foPlayback {
+    grid-template-columns: 1fr;
+    gap: 9px;
+  }
+  .foQuote {
+    padding-top: 9px;
+    margin: 9px 0 3px;
+  }
+  .foQuote .foAvatar {
+    width: 52px;
+  }
+  .foHint,
+  .foKeymap {
+    font-size: 12px;
+  }
+  .foInner p {
+    margin: 6px 0;
+  }
+  .foObjectives {
+    padding: 12px;
+  }
+  .foIntroArt {
+    height: 120px;
+  }
+  .foInner .foActions {
+    position: sticky;
+    bottom: 0;
+    padding: 7px 0;
+    background: #0b1b26fc;
+  }
+  .foActions {
+    justify-content: flex-end;
+    gap: 6px;
+  }
+  .foActions button {
+    flex: auto;
+  }
+  .foPlaybackAside {
+    display: grid;
+    grid-template-columns: 43% 1fr;
+    gap: 9px;
+  }
+  .foPlaybackAside:not(:has(#foFaces)) {
+    display: block;
+  }
+  #foJournal {
+    height: 175px;
+  }
+  .foInner button.foLine {
+    padding: 6px;
+    font-size: 12px;
+    display: block;
+  }
+  .foLine time {
+    display: block;
+  }
+  .foTransport {
+    gap: 5px;
+  }
+  .foTransport button {
+    min-width: 31px;
+    height: 32px;
+  }
+  .foTransport output {
+    font-size: 12px;
+  }
+  #foTranscript {
+    min-height: 45px;
+  }
+  .foMenu button {
+    font-size: 12px;
+    padding: 8px 4px;
+  }
+}
+@media (max-width: 385px) {
+  .foBar {
+    gap: 3px;
+  }
+  .foBar button {
+    min-width: 29px;
+  }
+  #foName {
+    font-size: 16px;
+    letter-spacing: 0;
+  }
+  .foBar #foSpeed {
+    font-size: 12px;
+  }
+  .foBar button#foTime {
+    padding: 0 3px;
+  }
+  .foBody .foShortcuts button {
+    min-width: 28px;
+    padding: 0 5px;
+  }
+  .foCast .foAvatar {
+    width: 31px;
+  }
+  #foPlace {
+    display: none;
+  }
+  .foInner .foActions button {
+    font-size: 12px;
+    padding: 7px;
+  }
+}
+
+@media (max-width: 576px) and (orientation: landscape) {
+  .foTop #foNo,
+  .foTop .stripes {
+    display: none;
+  }
+  .foTop {
+    gap: 4px;
+  }
+  .foTop #foName {
+    font-size: 15px;
+    letter-spacing: 0.035em;
+  }
+  .foBottom .foCast .foAvatar {
+    width: 27px;
+  }
+  .foShortcuts button {
+    padding: 0 4px;
+    min-width: 25px;
+  }
+}
+@media (max-width: 1000px) {
+  .foView {
+    bottom: 7px;
+  }
+  #foLensBtn[hidden] {
+    display: none !important;
+  }
+}
+#fieldOps[data-mode='oriole'][data-phase='3'] .foDocs article:last-child {
+  display: none;
+}
+@media (max-width: 840px) {
+  .foScroll {
+    scrollbar-width: thin;
+  }
+  #fieldOps[data-mode='oriole'][data-phase='3'] #foCue:not(:empty) {
+    padding-bottom: 9px;
+  }
+}

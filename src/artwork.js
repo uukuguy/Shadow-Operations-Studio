@@ -37,9 +37,16 @@ const paths = [
   'assets/fixtures.webp',
   'assets/press7.webp',
   'assets/press8.webp',
+  'assets/boulevard.webp',
+  'assets/streetcar.webp',
+  'assets/duet0.webp',
+  'assets/duet1.webp',
+  'assets/duet2.webp',
+  'assets/duet3.webp',
 ]
 const cast = [8, 9, 10, 11, 12, 13, 14, 15, 19, 20, 21]
 const sheets = {
+  oriole: [34, 35, 36, 37, 38, 39, ...cast, 28, 29],
   classic: [0, 1],
   city: [0, 1, 2, 16, 22, ...cast],
   rail: [3, 4, 5, 6, 7, 17, ...cast],

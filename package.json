@@ -1,12 +1,13 @@
 {
   "name": "shadow-operations-studio",
-  "version": "5.1.0",
+  "version": "6.0.0",
   "type": "module",
   "private": true,
   "scripts": {
     "dev": "node server.mjs",
     "test": "node --test tests/*.test.js",
     "build": "node build.mjs",
+    "test:field": "node tests/field.mjs && node tests/field.mjs --touch --hard",
     "test:browser": "node tests/browser.mjs && node tests/campaign.mjs && node tests/coast.mjs && node tests/dial.mjs",
     "test:layout": "node tests/loading.mjs && node tests/capture.mjs && node tests/viewports.mjs && node tests/summit-layout.mjs && node tests/summit-web.mjs",
     "test:touch": "node tests/campaign.mjs --touch && node tests/campaign.mjs --touch --portrait && node tests/coast.mjs --touch && node tests/coast.mjs --touch --portrait && node tests/dial.mjs --touch",

@@ -419,7 +419,7 @@ def make_sheet(kind, test=False, action=False, summit=None):
     gallery=[31,35,43,53,56,59,61,65,88,69,74,81,83] if action else [0,24]
     rows=len(gallery) if test else 20 if action else (15 if kind<3 else 9)
     cols=8 if test else 24 if action else 16
-    closeup=summit is not None and kind in (7,8)
+    closeup=summit is not None and kind in getattr(summit,'portraits',(7,8))
     if summit:
         gallery=summit.frames(kind,test)
         rows=len(gallery) if test else len(gallery)//3
@@ -429,7 +429,7 @@ def make_sheet(kind, test=False, action=False, summit=None):
             rows=len(gallery)//cols
     # Every instance sits on the same plane in camera space. Footprints can
     # never shadow the next cell and the in-game renderer supplies ground shadows.
-    elevation=math.radians(27)
+    elevation=math.radians(getattr(summit,'portrait_angle',27) if closeup else 27)
     up=V((0,sin(elevation),cos(elevation)))
     towards=V((0,-cos(elevation),sin(elevation)))
     cell_w, cell_h=(126,161) if action else (144,184)
@@ -445,7 +445,8 @@ def make_sheet(kind, test=False, action=False, summit=None):
             mesh=figure(motion.kind,pose,motion).mesh("Press%02d"%i)
         else:
             mesh=figure(kind,pose).mesh("Pose%02d"%pose)
-        for a in ([0 if kind==7 else 4] if closeup else range(8)):
+        face = getattr(summit,'portraits',{}).get(kind,0 if kind==7 else 4)
+        for a in ([face] if closeup else range(8)):
             k=i if closeup else i*8+a
             ob=bpy.data.objects.new('Player',mesh)
             scene.collection.objects.link(ob)
@@ -490,6 +491,7 @@ def make_sheet(kind, test=False, action=False, summit=None):
     scene.render.image_settings.quality=96 if closeup else 92
     target=('playtest/v4/gallery%d.png' if test else 'assets/action%d.webp') if action else ('playtest/pose%d.png' if test else 'assets/cast%d.webp')
     if summit:target='playtest/v5/proof%d.png' if test else 'assets/press%d.webp'
+    if hasattr(summit,'output'):target=summit.output(test)
     scene.render.filepath=os.path.abspath(target%kind)
     bpy.ops.render.render(write_still=True)
 

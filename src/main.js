@@ -68,6 +68,8 @@ import {
 import { View, spaceTeam } from './render.js'
 import { icon } from './icons.js'
 import { Sound } from './sound.js'
+import { files } from './episodes.js'
+import { fieldPlayer } from './fieldplayer.js'
 import { createStore } from './storage.js'
 
 const $ = (id) => document.getElementById(id)
@@ -108,6 +110,7 @@ let previousMarkerKey, drawKey
 let base,
   library,
   drills,
+  field,
   view,
   previous = performance.now(),
   acc = 0,
@@ -119,7 +122,13 @@ const clock = (t) =>
   [Math.floor(t / 60), Math.floor(t % 60)].map((n) => String(n).padStart(2, '0')).join(':')
 const time = () => (s.began == null ? 0 : (s.tick - s.began) * DT)
 const safe = () =>
-  !$('sceneLoad').open && !drills?.active && !s.end && !s.puzzle && $('base').hidden && !$('panel').open
+  !$('sceneLoad').open &&
+  !field?.open &&
+  !drills?.active &&
+  !s.end &&
+  !s.puzzle &&
+  $('base').hidden &&
+  !$('panel').open
 const frozen = () => document.hidden || ui.paused || !safe() || !$('rewinds').hidden
 
 const picture = avatar
@@ -129,6 +138,7 @@ const equipment = (i) => (s.hall ? hallSkills[i] : operatives[i])
 const isRail = () => s.mode === 'rail'
 const isClassic = () => s.mode === 'classic'
 function sceneAudio() {
+  if (field?.active) return field.sound()
   if (drills?.active) return audio.update(false, false)
   audio.update(
     atHotel(s.stage) && $('base').hidden,
@@ -1419,6 +1429,7 @@ function snapshot() {
   }
 }
 function saveResume() {
+  if (field?.active) return field.save()
   if (!drills?.active && !s.end && $('base').hidden) store.write('resume', snapshot())
 }
 function home() {
@@ -1833,6 +1844,11 @@ function restart(hard = s.hard, mode = s.mode) {
   ui.groups = [[], [], []]
   ui.intel = false
   const edition = store.read('records')?.[mode + (hard ? 'X' : '')]?.clears || 0
+  if (files[mode]) {
+    closeDialog()
+    return field.activate(initial(hard, mode, edition % 12))
+  }
+  if (field?.active) field.dismiss()
   restore(initial(hard, mode, edition % 12))
   ui.paused = true
   store.write('auto', { s: checkpoint, rewinds: 0 })
@@ -1932,6 +1948,11 @@ function load(key) {
   if (item?.s) {
     if (!library.ready(item.s.mode)) return library.prepare(item.s.mode, () => load(key))
     base.hide()
+    if (item.s.ops) {
+      closeDialog()
+      return field.activate(item.s, item)
+    }
+    if (field?.active) field.dismiss()
     restore(item.s, item.rewinds, item.checkpoint)
     ui.plans = item.plans || {}
     ui.groups = item.groups || [[], [], []]
@@ -2075,13 +2096,13 @@ function finish(id) {
     <div class="row"><span>用时 ${clock(time())}</span><span>${s.hall ? '选点 ' + s.hall.history.length + ' 次' : '警报 ' + s.alarms}</span><span>核验失误 ${s.errors}</span><span>回溯 / 重试 ${ui.rewinds}</span></div>
     </section><div class="group">${r.achievements.map(([n, ok]) => '<div class="row" style="color:' + (ok ? 'var(--a)' : '#95a7b2') + '">' + icon(ok ? 'check' : 'diamond', 17) + n + '<span>' + meanings[n] + '</span></div>').join('')}</div>
     </div><div class="finishActions"><div class="row group"><button data-do="again">再玩一次</button><button data-do="switch">${s.hard ? '标准模式' : '挑战专家'}</button></div>
-    <div class="row"><button data-do="home">主菜单</button>${s.hall ? '<button data-do="dial" class="primary">潮汐棋局　→</button>' : s.tide ? '<button data-do="dial">潮汐棋局</button><button data-do="next" class="primary">下一关 · 请君入镜　→</button>' : '<button data-do="next" class="primary">下一关 · ' + (isRail() ? '潮汐回廊' : '午夜特快') + '　→</button>'}</div></div>`,
+    <div class="row"><button data-do="home">主菜单</button>${s.hall ? '<button data-do="dial">潮汐棋局</button><button data-do="next" class="primary">下一关 · 黄雀在后　→</button>' : s.tide ? '<button data-do="dial">潮汐棋局</button><button data-do="next" class="primary">下一关 · 请君入镜　→</button>' : '<button data-do="next" class="primary">下一关 · ' + (isRail() ? '潮汐回廊' : '午夜特快') + '　→</button>'}</div></div>`,
       {
         replay: () => identifyPanel(s, library.images, dialog, null, null, showReport),
         again: () => restart(),
         switch: () => restart(!s.hard),
         home,
-        next: () => restart(s.hard, s.tide ? 'summit' : isRail() ? 'tide' : 'rail'),
+        next: () => restart(s.hard, s.hall ? 'oriole' : s.tide ? 'summit' : isRail() ? 'tide' : 'rail'),
         dial: () => {
           closeDialog()
           drills.show()
@@ -2302,6 +2323,7 @@ function controls() {
   )
   document.addEventListener('keydown', (e) => {
     if ($('sceneLoad').open) return
+    if (field?.open) return field.keys(e)
     if (
       (e.ctrlKey || e.metaKey) &&
       ['KeyZ', 'KeyY'].includes(e.code) &&
@@ -2425,6 +2447,7 @@ function controls() {
   })
   window.addEventListener('pagehide', saveResume)
   document.addEventListener('visibilitychange', () => {
+    if (field?.active && document.hidden) field.hidden()
     if (document.hidden && !ui.paused && safe()) pause()
     if (document.hidden) saveResume()
     previous = performance.now()
@@ -2436,7 +2459,7 @@ function controls() {
     view.resize()
     drawKey = null
     previousMarkerKey = null
-    if (drills?.active || !$('base').hidden) return
+    if (field?.open || drills?.active || !$('base').hidden) return
     if (view.z === 1 && !isRail()) view.home(s.stage)
     frameDecision()
     view.paint(forecast ? peek(0) : s, { ...ui, cones: prefs.cones, rain: prefs.rain }, 0)
@@ -2446,7 +2469,8 @@ function controls() {
 function frame(now) {
   const dt = clamp((now - previous) / 1000, 0, 0.17)
   previous = now
-  if (drills?.active || !$('base').hidden) {
+  if (field?.open) field.frame(dt)
+  if (field?.open || drills?.active || !$('base').hidden) {
     requestAnimationFrame(frame)
     return
   }
@@ -2542,13 +2566,29 @@ async function start() {
       sceneAudio()
     },
   })
+  field = fieldPlayer({
+    library,
+    audio,
+    prefs,
+    store,
+    leave: () => {
+      base.show()
+      audio.scene('city')
+      sceneAudio()
+    },
+    start: (mode, hard) => restart(hard, mode),
+    load,
+    playDial: () => drills.show(),
+  })
   base = setupBase({
     store,
     playDial: () => drills.show(),
     playEvidence: (clip) =>
-      library.prepare('summit', () =>
-        identifyPanel(clip, library.images, dialog, null, null, closeDialog),
-      ),
+      clip.ops
+        ? library.prepare(clip.mode, () => field.archive(clip))
+        : library.prepare('summit', () =>
+            identifyPanel(clip, library.images, dialog, null, null, closeDialog),
+          ),
     start: (mode, hard) => restart(hard, mode),
     resume: () => load(store.read('resume') ? 'resume' : store.read('auto') ? 'auto' : 'manual'),
     prefs,
@@ -2558,10 +2598,11 @@ async function start() {
   })
   base.show()
   $('boot').hidden = true
-  if (location.hash === '#summit') {
+  const directMode = location.hash.slice(1)
+  if (files[directMode] || directMode === 'summit') {
     const last = store.read('resume') || store.read('auto')
-    if (!last) restart(false, 'summit')
-    else if (last.s?.hall) load(store.read('resume') ? 'resume' : 'auto')
+    if (!last) restart(false, directMode)
+    else if (last.s?.mode === directMode) load(store.read('resume') ? 'resume' : 'auto')
     else $('home-choose').click()
   }
   previous = performance.now()

@@ -1,3 +1,5 @@
+import { files, episode } from './episodes.js'
+import { initialField, advanceField } from './field.js'
 import { hallStage, dutyPosts } from './atrium.js'
 import { openHall, useHallSkill, hallAction, hallWait, hallStepTick, hallReport } from './summit.js'
 import { passage } from './navigation.js'
@@ -134,6 +136,7 @@ function deploy(stage, mode, edition = 0) {
   }))
 }
 export function initial(hard = false, mode = 'classic', edition = 0) {
+  if (files[mode]) return initialField(files[mode], hard, edition)
   const stage = mode === 'summit' ? hallStage : mode === 'tide' ? 16 : mode === 'rail' ? 10 : 0
   return {
     stage,
@@ -684,6 +687,7 @@ function interact(s, a, o, onTask) {
   } else solveTask(s, a, k)
 }
 export function step(s, onTask) {
+  if (s.ops) return advanceField(s, episode(s))
   if (s.end || s.puzzle) return
   s.tick++
   if (s.tide) {
@@ -830,6 +834,7 @@ export class Timeline {
   }
 }
 export function report(s, rewinds) {
+  if (s.ops) return episode(s).report(s, rewinds || 0)
   if (s.hall) return hallReport(s, rewinds || 0)
   const par = s.tide ? 155 : s.mode === 'rail' ? 210 : s.mode === 'city' ? 300 : 120
   const achievements = [

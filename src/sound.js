@@ -17,19 +17,26 @@ export class Sound {
     this.street = [this.music, this.rain]
     this.rail = [loop('assets/score.mp3'), loop('assets/train.mp3')]
     this.coast = [loop('assets/first-light.mp3'), loop('assets/quay.mp3')]
+    this.oriole = [loop('assets/other-side.mp3'), loop('assets/dusk.mp3')]
+    this.tram = new Audio()
+    this.tram.preload = 'none'
+    this.tram.src = 'assets/tram.mp3'
     this.summit = [loop('assets/afterimage.mp3'), loop('assets/foyer.mp3')]
     this.update(false, false)
   }
   scene(mode) {
     const pair =
-      mode === 'summit'
-        ? this.summit
-        : mode === 'tide'
-          ? this.coast
-          : mode === 'rail'
-            ? this.rail
-            : this.street
+      mode === 'oriole'
+        ? this.oriole
+        : mode === 'summit'
+          ? this.summit
+          : mode === 'tide'
+            ? this.coast
+            : mode === 'rail'
+              ? this.rail
+              : this.street
     if (pair[0] === this.music) return
+    this.tram.pause()
     this.music.pause()
     this.rain.pause()
     this.music = pair[0]
@@ -54,10 +61,38 @@ export class Sound {
       ambience = train.tunnel ? 0.56 : 0.37 - braking * 0.32
     }
     this.rain.volume = o.effect * ambience
+    if (paused || !o.sound || document.hidden) this.tram.pause()
     if (!o.sound || document.hidden) {
       this.music.pause()
       this.rain.pause()
     }
+  }
+  field(s, speed) {
+    const ctx = this.context,
+      gain = this.options.effect
+    if (!this.options.sound || document.hidden || !ctx || !gain) return
+    if (s.mode === 'oriole') {
+      const a = this.tram,
+        t = s.tick / 30
+      if (t < 8.97) {
+        a.volume = gain * 0.68
+        a.playbackRate = speed
+        if (a.paused || Math.abs(a.currentTime - t) > 0.36) {
+          a.currentTime = t
+          if (a.paused) a.play().catch(() => {})
+        }
+      } else a.pause()
+    }
+    const sounds = this.foley
+    const o = s.ops
+    for (const a of [...s.team, ...[o.g, o.w].filter(Boolean)]) {
+      const pan = a.x / 793 - 1
+      if (a.stepAt === s.tick) sounds.emit(ctx, 'stone', 0.089 * gain, pan, 0.89 + a.id * 0.066)
+      if (a.since === s.tick && ['fold', 'give', 'file', 'answer', 'badge'].includes(a.behavior))
+        sounds.emit(ctx, 'paper', gain * 0.18, pan, 0.96 + a.id * 0.047)
+    }
+    const ev = o.history.at(-1)
+    if (ev?.t === s.tick && ev.text === '新物证') sounds.emit(ctx, 'shutter', gain * 0.19, 0.2)
   }
   action(s, view, id) {
     if (this.options.sound && !document.hidden)

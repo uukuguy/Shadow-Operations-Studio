@@ -1,4 +1,6 @@
 import { bothReceipts, mastery, challenges } from './connections.js'
+import { episode, episodes, files } from './episodes.js'
+import { fieldTape } from './field.js'
 import { icon } from './icons.js'
 import { points } from './level.js'
 import { fact, caption } from './cases.js'
@@ -16,12 +18,14 @@ const photos = [
   ['海风来信', '06:40', '船上的照片已由双方分别存档。两份说明里，船终于向着同一方向航行。'],
   ['红色文件夹', '09:10', '送稿人走进大厅，先扫了一眼采访团，再把文件夹换到左手。'],
   ['双讲台', '09:12', '中美双方核验了同一份联合声明。上午的阳光已经照到发布台的金边上。'],
+  ...episodes.map((m) => [m.name, m.time, m.epilogue]),
 ]
 export const photo = (index, full = false) =>
   `<div class="frame frame-${index} ${full ? 'fullPhoto' : ''}" role="img" aria-label="${photos[index][0]}"><i></i><span>${photos[index][1]}　/　${photos[index][0]}</span></div>`
 // Keep best results per route separately from the twelve rotating files.
 // A replay may replace an old investigation without erasing a rare route.
 const paths = {
+  ...Object.fromEntries(episodes.map((m) => [m.key, m.routes])),
   summit: {
     rows: { 0: '谨慎', 1: '冒险', 2: '多疑', 3: '沉稳' },
     cols: { guard: '保全', watch: '守候', steer: '引导', feint: '收手', trail: '追单' },
@@ -51,6 +55,7 @@ export function progress(mode, data) {
   )
 }
 function pathKey(s) {
+  if (s.ops) return episode(s).path(s)
   if (s.hall) return [s.hall.mind.personality, s.exit]
   if (s.tide) return [s.source, s.exit]
   if (s.mode === 'city') return [s.entry, s.exit]
@@ -75,7 +80,7 @@ function routeTable(mode, data, activeKey) {
     })
     .join('')
   return `<details class="routeTable ${mode}"><summary>路线记录　${progress(mode, data)}<span>最高分与用时</span></summary>
-  <table><thead><tr><th>${mode === 'summit' ? '作风' : mode === 'city' ? '入口' : '线索'}</th>${Object.values(
+  <table><thead><tr><th>${files[mode] ? files[mode].routes.label || '去向' : mode === 'summit' ? '作风' : mode === 'city' ? '入口' : '线索'}</th>${Object.values(
     cols,
   )
     .map((x) => '<th>' + x + '</th>')
@@ -138,6 +143,12 @@ export function record(s, old, summary, time) {
     evidence,
     file: caption(s),
     ...result,
+    ...(s.ops
+      ? {
+          recording: fieldTape(s),
+          labels: Object.fromEntries(Object.entries(s.ops.proof).map(([k, [title]]) => [k, title])),
+        }
+      : {}),
     ...(s.hall ? { decisions: s.hall.history, ...recording(s) } : {}),
     ...(s.tide ? { rides: s.tide.rides } : {}),
     ...(s.parallel ? { parallel: true } : {}),
@@ -154,11 +165,30 @@ export function record(s, old, summary, time) {
   }
 }
 export function reports(completed) {
-  return ['city', 'cityX', 'rail', 'railX', 'tide', 'tideX', 'summit', 'summitX'].flatMap((k, i) =>
+  return [
+    'city',
+    'cityX',
+    'rail',
+    'railX',
+    'tide',
+    'tideX',
+    'summit',
+    'summitX',
+    ...episodes.flatMap((m) => [m.key, m.key + 'X']),
+  ].flatMap((k, i) =>
     (completed[k]?.logs || []).map((x) => ({
       ...x,
       group: k,
-      mission: i < 2 ? '霓虹之下' : i < 4 ? '午夜特快' : i < 6 ? '潮汐回廊' : '请君入镜',
+      mission:
+        i < 2
+          ? '霓虹之下'
+          : i < 4
+            ? '午夜特快'
+            : i < 6
+              ? '潮汐回廊'
+              : i < 8
+                ? '请君入镜'
+                : episodes[Math.floor(i / 2) - 4].name,
       difficulty: i % 2 ? '专家' : '标准',
     })),
   )
@@ -174,10 +204,12 @@ export function readArchive(completed, active = 0) {
             ? completed.rail || completed.railX
             : i < 8
               ? completed.tide || completed.tideX
-              : completed.summit || completed.summitX
+              : i < 10
+                ? completed.summit || completed.summitX
+                : completed[episodes[i - 10].key] || completed[episodes[i - 10].key + 'X']
       return open
         ? `<button data-cmd="photo${i}" aria-label="回顾 · ${title}">${photo(i, true)}</button>`
-        : `<div class="negative">${icon('diamond', 17)}<span>完成第${i < 2 ? '一' : i < 4 ? '二' : i < 8 ? '三' : '四'}关解锁</span></div>`
+        : `<div class="negative">${icon('diamond', 17)}<span>完成第${i < 2 ? '一' : i < 4 ? '二' : i < 8 ? '三' : i < 10 ? '四' : episodes[i - 10].number}关解锁</span></div>`
     })
     .join('')
   let html = `<div class="reel">${shots}</div>`
@@ -196,7 +228,7 @@ export function readArchive(completed, active = 0) {
   html += `<div class="entries">${Object.entries(selected.evidence)
     .map(
       ([k, text]) =>
-        `<article><b>${icon('info', 15)} ${points[k]?.label || { exchange: '交接', identify: '指认', trail: '回执', steer: '改道', feint: '收手', film: '主摄' }[k] || '记录'}</b>${text}</article>`,
+        `<article><b>${icon('info', 15)} ${selected.labels?.[k] || points[k]?.label || { exchange: '交接', identify: '指认', trail: '回执', steer: '改道', feint: '收手', film: '主摄' }[k] || '记录'}</b>${text}</article>`,
     )
     .join('')}</div>`
   return html

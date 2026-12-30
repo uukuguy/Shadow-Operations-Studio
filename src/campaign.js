@@ -8,6 +8,7 @@ import {
   frontHandoff,
   roofEntry,
 } from './connections.js'
+import { episode } from './episodes.js'
 import { copyReady, hallStep } from './atrium.js'
 import { hallStory } from './summit.js'
 import { coastHeading } from './coast.js'
@@ -76,16 +77,29 @@ export const puzzles = {
   },
 }
 export const missionName = (s) =>
-  s.mode === 'summit'
+  episode(s)?.name ||
+  (s.mode === 'summit'
     ? '请君入镜'
     : s.mode === 'tide'
       ? '潮汐回廊'
       : s.mode === 'rail'
         ? '午夜特快'
-        : '霓虹之下'
+        : '霓虹之下')
 export const number = (s) =>
-  s.mode === 'summit' ? '04' : s.mode === 'tide' ? '03' : s.mode === 'rail' ? '02' : '01'
+  episode(s)
+    ? String(episode(s).number).padStart(2, '0')
+    : s.mode === 'summit'
+      ? '04'
+      : s.mode === 'tide'
+        ? '03'
+        : s.mode === 'rail'
+          ? '02'
+          : '01'
 export function heading(s) {
+  if (s.ops) {
+    const board = episode(s).board(s)
+    return [board.title, board.task]
+  }
   if (s.hall) {
     const h = s.hall
     const n = Number(!!s.found.proofCn) + Number(!!s.found.proofEn)
@@ -188,6 +202,7 @@ export function heading(s) {
   }
 }
 export function briefing(s) {
+  if (s.ops) return episode(s).intro
   if (s.hall) return hallStep.intro
   if (frontHandoff(s))
     return '两枚签章在餐车收齐，白狐就在青龙身旁。她可以凭座位卡把原件交给 01 车的代表，也可以让青龙照原计划去 08 车露台交接。'
@@ -229,6 +244,7 @@ export function allowedCar(s, id, x) {
   return true
 }
 export function endText(s) {
+  if (s.ops) return episode(s).story(s)
   if (s.hall) return hallStory(s)
   if (s.mode === 'tide') {
     if (s.found.copyHub)

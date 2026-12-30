@@ -36,8 +36,22 @@ export const frontHandoff = (s) =>
   !!s.found.cabin &&
   bothReceipts(s)
 export const afterHours = (s) => s.proofSource === 'bulletin' || !!s.flex || !!s.found.relayCase
-export const challenges = { city: '独奏取证', rail: '流动接力', tide: '两岸同潮', summit: '借位成局' }
+import { episode, episodes } from './episodes.js'
+export const challenges = {
+  ...Object.fromEntries(episodes.map((m) => [m.key, m.challenge])),
+  city: '独奏取证',
+  rail: '流动接力',
+  tide: '两岸同潮',
+  summit: '借位成局',
+}
 export function mastery(s) {
+  if (s.ops)
+    return [
+      episode(s).challenge,
+      !!episode(s)
+        .report(s, 0)
+        .achievements.find((a) => a[0] === episode(s).challenge)?.[1],
+    ]
   if (!challenges[s.mode]) return null
   if (s.hall) return [challenges.summit, !!(s.found.steer && s.hall.identified && s.found.exchange)]
   const earned =

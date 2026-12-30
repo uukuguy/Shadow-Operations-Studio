@@ -1,4 +1,5 @@
 import { photoPage, readArchive, reports, progress } from './archive.js'
+import { episodes, files } from './episodes.js'
 import { icon } from './icons.js'
 import { kitNames, missionName } from './campaign.js'
 
@@ -36,6 +37,14 @@ const missions = [
     '中美联合发布会前，有人带来一页不同的译文。让他自己走进你的镜头。',
     'atrium',
   ],
+  ...episodes.map((m) => [
+    m.key,
+    String(m.number).padStart(2, '0'),
+    m.name,
+    m.area + '　/　' + m.time,
+    m.desc,
+    m.art,
+  ]),
 ]
 export const avatar = (id) =>
   '<div class="avatar ' +
@@ -80,7 +89,7 @@ export function setupBase({
   function render() {
     const saved = store.read('resume') || store.read('auto') || store.read('manual')
     const completed = store.read('records') || {}
-    root.querySelector('.baseFoot span').textContent = store.temporary ? '临时存档 · 仅本页' : 'V 5.1.0'
+    root.querySelector('.baseFoot span').textContent = store.temporary ? '临时存档 · 仅本页' : 'V 6.0.0'
     root.dataset.page = page
     $('musicbtn').innerHTML = icon(prefs.sound ? 'audio' : 'muted')
     let html = ''
@@ -95,13 +104,13 @@ export function setupBase({
         ['prefs', '游戏设置', 'settings'],
       ]
       if (saved) links.unshift(['resume', '继续行动', 'play'])
-      html = `<div class="baseNav">${intro}<nav aria-label="主菜单">${links.map(([k, title, g], i) => `<button data-cmd="${k}" id="home-${k}" class="${i ? '' : 'lead'}">${icon(g, 19)}<b>${title}</b>${k === 'choose' ? '<small class="newFile">04 请君入镜</small>' : k === 'resume' ? '<small>' + missionName(saved.s) + '</small>' : ''}<span>›</span></button>`).join('')}</nav></div>`
+      html = `<div class="baseNav">${intro}<nav aria-label="主菜单">${links.map(([k, title, g], i) => `<button data-cmd="${k}" id="home-${k}" class="${i ? '' : 'lead'}">${icon(g, 19)}<b>${title}</b>${k === 'choose' ? '<small class="newFile">05 黄雀在后</small>' : k === 'resume' ? '<small>' + missionName(saved.s) + '</small>' : ''}<span>›</span></button>`).join('')}</nav></div>`
     } else if (page === 'choose' || page === 'challenge') {
       const hard = page === 'challenge'
       html = sub(
         hard ? '挑战模式' : '任务选择',
         hard ? 'EXPERT MODE' : 'MISSION SELECT',
-        `<div class="missionTiles">${missions.map(([key, no, title, loc, desc]) => `<button data-cmd="${key}" id="start-${key}" class="tile ${key}"><div class="art"><span>MISSION　${no}</span></div><div class="copy"><small>${loc}</small><h3>${title}</h3><p>${desc}</p><div><b>${hard ? '挑战专家' : '进入行动'}　→</b><small>${completed[key + (hard ? 'X' : '')]?.best ? '路线 ' + progress(key, completed[key + (hard ? 'X' : '')]) + '　最佳 ' + completed[key + (hard ? 'X' : '')].best : '未完成'}</small></div></div></button>`).join('')}</div><div class="legacy">${hard ? '巡逻更快，暴露更容易。列车限时 3 分 30 秒，海事馆限时 2 分 35 秒，转桥调度次数减半。第四关 66 秒，送稿人看得更远、记得更久。' : '<button data-cmd="classic" id="start-classic">首版回顾　/　霓虹之下 · 短流程　↗</button>'}</div>`,
+        `<div class="missionTiles">${missions.map(([key, no, title, loc, desc]) => `<button data-cmd="${key}" id="start-${key}" class="tile ${key}"><div class="art"><span>MISSION　${no}</span></div><div class="copy"><small>${loc}</small><h3>${title}</h3><p>${desc}</p><div><b>${hard ? '挑战专家' : '进入行动'}　→</b><small>${completed[key + (hard ? 'X' : '')]?.best ? '路线 ' + progress(key, completed[key + (hard ? 'X' : '')]) + '　最佳 ' + completed[key + (hard ? 'X' : '')].best : '未完成'}</small></div></div></button>`).join('')}</div><div class="legacy">${hard ? '巡逻更快，暴露更容易。列车限时 3 分 30 秒，海事馆限时 2 分 35 秒，转桥调度次数减半。第四关 66 秒，送稿人看得更远、记得更久。第五关黄雀更容易误认，取证时间更紧。' : '<button data-cmd="classic" id="start-classic">首版回顾　/　霓虹之下 · 短流程　↗</button>'}</div>`,
       )
     } else if (page === 'agents') {
       const bios = cast.slice(0, 3)
@@ -180,7 +189,7 @@ export function setupBase({
     }
     if (key === 'dial') return playDial()
     if (key === 'resume') return resume()
-    if (['summit', 'tide', 'rail', 'city', 'campaign', 'classic'].includes(key)) {
+    if (files[key] || ['summit', 'tide', 'rail', 'city', 'campaign', 'classic'].includes(key)) {
       start(key === 'campaign' ? 'city' : key, page === 'challenge')
       return
     }

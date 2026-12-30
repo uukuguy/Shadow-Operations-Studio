@@ -81,6 +81,7 @@ export function caseFile(s) {
 }
 export const proofFor = (s) => caseFile(s).proof[s.puzzle]
 export function fact(s, k) {
+  if (s.ops) return s.ops.proof[k]?.[1]
   if (s.hall) {
     if (k === 'exchange' && s.hall.proof?.method === 'trace') return '译审席查到了来件人的随身物品记录。'
     if (k === 'identify') return '来宾身份与手中的物品相符，已确认接应者。'
