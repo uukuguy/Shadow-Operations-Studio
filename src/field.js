@@ -123,7 +123,8 @@ export function menuRow(key, label, values, extra = {}) {
   }
 }
 export function selectOrder(s, m, key, value) {
-  const row = m.board(s).rows.find((x) => x.key === key)
+  const menu = m.board(s)
+  const row = [...menu.rows, ...(menu.mapRows || [])].find((x) => x.key === key)
   if (!row || row.locked || s.end || !row.items.some((x) => x.value === value && !x.disabled))
     return false
   s.ops.plan[key] = value

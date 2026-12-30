@@ -488,7 +488,7 @@ function departure(s) {
     act(s, w, w.intention === 'bridge' ? 'doubt' : 'fold', true)
     o.secondEvents = o.history.length
   }
-  if (r === 100) {
+  if (r === (o.earlyRoll ? 82 : 100)) {
     stop(s, 2, '两人已经选路。查到盖章校样和存根，核对是谁先签了字。')
   }
 }
@@ -859,6 +859,11 @@ export const oriole = {
     return ''
   },
   playback: (s) => sightStrip(s, true),
+  restoreTape(state, source) {
+    // The first release cut at the instant of deciding, before the
+    // hand movement was extended. Honor that cue in a saved roll.
+    if (source.ops.choices[2]?.t === source.ops.clear + 82) state.ops.earlyRoll = true
+  },
   stages: phases,
   create,
   begin,

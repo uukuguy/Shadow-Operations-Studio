@@ -139,6 +139,7 @@ class Beat:
             b(bag,(0,0,0),.132,.334,.26,'563120')
             b(bag,(.054,.008,.034),.048,.314,.14,'854726')
             b(bag,(.083,0,-.017),.018,.043,.044,'f2b658')
+        if getattr(self, "no_prop", False):return
         raised=1-self.lift
         fold=self.fold
         up=self.reach

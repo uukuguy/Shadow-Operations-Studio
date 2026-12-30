@@ -44,9 +44,21 @@ const paths = [
   'assets/duet2.webp',
   'assets/duet3.webp',
   'assets/foundry.webp',
+  'assets/arcade.webp',
+  'assets/bridge0.webp',
+  'assets/bridge1.webp',
+  'assets/bridge2.webp',
+  'assets/bridge3.webp',
+  'assets/ferry.webp',
+  'assets/launch.webp',
+  'assets/writer0.webp',
+  'assets/theatre.webp',
 ]
 const cast = [8, 9, 10, 11, 12, 13, 14, 15, 19, 20, 21]
 const sheets = {
+  rehearsal: [49, 43, 8, 10, 19, 21, 28],
+  ferry: [46, 47, 42, 43, 48, 8, 19, 28],
+  aperture: [41, 42, 43, 44, 45, 36, 37, 29],
   foundry: [40, ...cast, 28, 29],
   oriole: [34, 35, 36, 37, 38, 39, ...cast, 28, 29],
   classic: [0, 1],

@@ -18,23 +18,29 @@ export class Sound {
     this.rail = [loop('assets/score.mp3'), loop('assets/train.mp3')]
     this.coast = [loop('assets/first-light.mp3'), loop('assets/quay.mp3')]
     this.oriole = [loop('assets/other-side.mp3'), loop('assets/dusk.mp3')]
+    this.aperture = [loop('assets/hat.mp3'), this.oriole[1]]
     this.tram = new Audio()
     this.tram.preload = 'none'
     this.tram.src = 'assets/tram.mp3'
     this.summit = [loop('assets/afterimage.mp3'), loop('assets/foyer.mp3')]
+    this.rehearsal = [loop('assets/velvet.mp3'), this.summit[1]]
     this.update(false, false)
   }
   scene(mode) {
     const pair =
-      mode === 'oriole'
-        ? this.oriole
-        : mode === 'summit' || mode === 'foundry'
-          ? this.summit
-          : mode === 'tide'
-            ? this.coast
-            : mode === 'rail'
-              ? this.rail
-              : this.street
+      mode === 'rehearsal'
+        ? this.rehearsal
+        : mode === 'aperture'
+          ? this.aperture
+          : mode === 'oriole'
+            ? this.oriole
+            : mode === 'summit' || mode === 'foundry'
+              ? this.summit
+              : mode === 'tide' || mode === 'ferry'
+                ? this.coast
+                : mode === 'rail'
+                  ? this.rail
+                  : this.street
     if (pair[0] === this.music) return
     this.tram.pause()
     this.music.pause()
@@ -85,9 +91,19 @@ export class Sound {
     }
     const sounds = this.foley
     const o = s.ops
-    for (const a of [...s.team, ...[o.g, o.w].filter(Boolean)]) {
+    for (const a of [...s.team, ...[o.g, o.w, o.ward].filter(Boolean)]) {
       const pan = a.x / 793 - 1
-      if (a.stepAt === s.tick) sounds.emit(ctx, 'stone', 0.089 * gain, pan, 0.89 + a.id * 0.066)
+      if (a.stepAt === s.tick)
+        sounds.emit(
+          ctx,
+          s.mode === 'rehearsal' ||
+            (s.mode === 'ferry' && ((a.y < 800 && a.y > 643) || (a.y > 202 && a.y < 334)))
+            ? 'wood'
+            : 'stone',
+          0.089 * gain,
+          pan,
+          0.89 + a.id * 0.066,
+        )
       if (a.since === s.tick && ['fold', 'give', 'file', 'answer', 'badge'].includes(a.behavior))
         sounds.emit(ctx, 'paper', gain * 0.18, pan, 0.96 + a.id * 0.047)
     }
@@ -98,6 +114,20 @@ export class Sound {
       if (k === 47 || k === 51) sounds.emit(ctx, 'stamp', gain * 0.31, side, k === 47 ? 0.73 : 0.86)
       if (k === 78) sounds.emit(ctx, 'paper', gain * 0.19, side)
     }
+    if (o.current?.ready != null && s.mode === 'rehearsal' && s.tick - o.current.ready === 2)
+      sounds.emit(ctx, 'catch', 0.14 * gain, 0, 0.95)
+    if (s.mode === 'ferry' && o.run) {
+      if (o.run.at === s.tick) sounds.emit(ctx, 'lever', 0.13 * gain, 0, 0.81)
+      if (o.run.land === s.tick) sounds.emit(ctx, 'wood', 0.17 * gain, 0, 0.84)
+      if (o.run.proof && s.tick - o.run.land === 10) sounds.emit(ctx, 'shutter', 0.16 * gain, 0)
+    }
+    if (
+      s.mode === 'aperture' &&
+      ((o.phase < 3 && o.current?.check?.safe && s.tick - o.ready === 48) ||
+        (o.phase === 3 && s.tick - o.ready === 32)) &&
+      o.ready != null
+    )
+      sounds.emit(ctx, 'shutter', gain * 0.17, 0.48)
     const ev = o.history.at(-1)
     if (ev?.t === s.tick && ev.text === '新物证') sounds.emit(ctx, 'shutter', gain * 0.19, 0.2)
   }

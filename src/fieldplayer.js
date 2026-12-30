@@ -1,26 +1,15 @@
 import { numberReport } from './lineage.js'
 import { episode } from './episodes.js'
 import { icon } from './icons.js'
-import {
-  initialField,
-  advanceField,
-  beginField,
-  clip,
-  stamp,
-  names,
-  selectOrder,
-  dist,
-} from './field.js'
+import { initialField, advanceField, beginField, clip, stamp, selectOrder, dist } from './field.js'
 import { W, H, mint, amber, snow, glow, words, box } from './cinematography.js'
 import { closeStreet, drawStreet } from './streetview.js'
 import { kiosk, markNames, markersFor, destinations, crossing, prepareBadge } from './oriole.js'
 import { record, progress, photo, routeResult } from './archive.js'
-import { operatives } from './level.js'
+import { castFor, castButtons, mirrorQuote } from './contacts.js'
 
 const $ = (id) => document.getElementById(id)
 const no = (n) => String(n).padStart(2, '0')
-const monogram = (id) =>
-  `<span class="foAvatar" style="--pos:${id * 50}%;--team:${operatives[id].color}"></span>`
 const fileName = (s) => '档案 ' + no(s.edition + 1) + (s.hard ? ' · 专家' : '')
 const action = (cmd, label, cls = '', disabled = false) =>
   `<button data-op="${cmd}" class="${cls}" ${disabled ? 'disabled' : ''}>${label}</button>`
@@ -71,6 +60,7 @@ export function expose(source) {
   let i = 0,
     state = initialField(m, hard, edition, ops.context)
   const originals = ops.choices
+  m.restoreTape?.(state, source)
   function decide() {
     const item = originals[i]
     if (item?.t === state.tick && !state.ops.live) {
@@ -157,8 +147,9 @@ export function fieldPlayer({ library, audio, prefs, store, leave, start, load, 
     <div class="foView">${tool('intel', '态势 · D', 'eye')}${tool('minus', '缩小', 'minus')}${tool('center', '全景', 'focus')}${tool('plus', '放大', 'plus')}${tool('capture', '保存现场照片', 'photo')}</div>
     <div class="foToast" id="foToast" hidden aria-live="polite"></div>
    </div>
+   <div id="foTools" hidden></div>
    <footer class="foBottom">
-    <div class="foCast">${operatives.map((a, i) => `<button style="--team:${a.color}" data-op="agent${i}" aria-label="跟拍${a.name}">${monogram(i)}<b>${a.name}</b></button>`).join('')}</div>
+    <div class="foCast"></div>
     <button id="foFeed" data-op="feed" aria-label="行动记录"></button>
     <div class="foShortcuts">
      ${action('advance', icon('clock', 16) + '<span>推进</span>', 'foAdv')}
@@ -226,7 +217,7 @@ export function fieldPlayer({ library, audio, prefs, store, leave, start, load, 
       'intro',
       m.name,
       `<div class="foIntroArt ${m.key}"><span>${m.area}　/　${m.time}</span></div>
-   <div class="foIntroGrid"><div><p>${m.leadIn?.(s) || m.intro}</p><div class="foQuote">${monogram(Math.max(0, names.indexOf(m.voice[0])))}<div><b>${m.voice[0]}</b><p>${m.voice[1]}</p></div></div></div>
+   <div class="foIntroGrid"><div><p>${m.leadIn?.(s) || m.intro}</p>${mirrorQuote(...(m.quote?.(s) || m.voice))}</div>
    <div class="foObjectives"><b>本关任务</b><p>${m.brief}</p>${hintList(traits)}</div></div>
    <div class="foHint">${icon('pause', 14)} 关键判断自动暂停，所有命令都能从容安排。</div>
    <div class="foActions">${action('home', '主菜单')}${action('help', '行动手册')}${action('deploy', '进入现场　→', 'primary')}</div>`,
@@ -269,6 +260,10 @@ export function fieldPlayer({ library, audio, prefs, store, leave, start, load, 
     $('foScroll').scrollTop = 0
     audio.scene(s.mode)
     Object.assign(root.dataset, { mode: s.mode })
+    const dock = $('foTools')
+    dock.hidden = !m.dock
+    const target = m.dock ? dock : $('foStageFrame')
+    for (const node of root.querySelectorAll('.foStatus,.foView')) target.append(node)
     running = over = false
     stopAt = item?.stopAt ?? null
     revision = []
@@ -286,6 +281,7 @@ export function fieldPlayer({ library, audio, prefs, store, leave, start, load, 
     spotlight = false
     faceMode = false
     $('foNo').textContent = 'MISSION ' + no(m.number)
+    root.querySelector('.foCast').innerHTML = castButtons(m, s)
     $('foName').textContent = m.name
     $('foPlace').textContent = m.area + '  /  ' + fileName(s)
     say(item ? '已恢复 · 暂停中' : '')
@@ -415,7 +411,7 @@ export function fieldPlayer({ library, audio, prefs, store, leave, start, load, 
       o = demo.ops
     const compare = reference?.phase === o.phase && reference?.tick === s.tick
     if (o.phase >= m.stages.length - 1 && !m.forecast) return journal()
-    if (!o.live && !beginField(demo, m)) return say(b.block || '先选好这一段的预令')
+    if (!o.live && !beginField(demo, m)) return say(b.block || demo.ops.hint || '先选好这一段的预令')
     // The rehearsal shows movements and visibility, not intentions or
     // evidence yet to be obtained. End before the next decision.
     const info =
@@ -644,7 +640,7 @@ export function fieldPlayer({ library, audio, prefs, store, leave, start, load, 
         const canArm =
           live && !running && r.key === 'badge' && m.key === 'oriole' && phase === 0 && !o.badgeAt
         const locked = r.locked || (live && !canArm)
-        return `<div class="foRow" data-row="${r.key}"><div class="foLabel" style="--team:${operatives[r.agent]?.color || '#b3cdd6'}">${r.label}${choice?.why ? '<span>' + choice.why + '</span>' : ''}</div>
+        return `<div class="foRow" data-row="${r.key}"><div class="foLabel" style="--team:${castFor(m, s)[r.agent]?.color || '#b3cdd6'}">${r.label}${choice?.why ? '<span>' + choice.why + '</span>' : ''}</div>
    <div class="foOpts ${r.compact ? 'compact' : ''}">${r.items
      .map(({ value, text, why, disabled }, i) => {
        const late = canArm && value !== 'none' && crossing(s, kiosk[value]) < s.tick
