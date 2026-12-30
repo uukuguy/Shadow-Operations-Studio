@@ -31,6 +31,7 @@ import {
   route,
   ring,
   crop,
+  sheetFrame,
 } from './cinematography.js'
 
 const lamp = '#ffdd8e',
@@ -246,10 +247,56 @@ export function drawTheatre(c, images, s, opts) {
     }
   }
   signals(c, s, v, u, opts.preview)
-  if (o.phase < 3 || !o.live) film(c, images, s, v, opts)
+  const closeup = o.phase === 2 && v?.analysis.legal && !opts.preview && v.marks.length
+  if (!closeup && (o.phase < 3 || !o.live)) film(c, images, s, v, opts)
+  if (closeup) {
+    c.save()
+    c.beginPath()
+    c.roundRect(485, 751, 616, 237, 10)
+    c.clip()
+    c.translate(485, 725)
+    scenePair(c, images, s, 616, 264)
+    c.restore()
+    box(c, 485, 751, 616, 237, null, 10, lamp, 2)
+  }
+}
+// The same 48 keyed poses drive the live two-shot and every archived take.
+// No new clock is introduced. During a pause even the actors hold still.
+export function boothPose(s) {
+  const o = s.ops,
+    v = o.current
+  if (o.phase === 3) return 47
+  if (o.phase !== 2 || !v || v.marks.length === 0) return 0
+  const opening = v.marks[0]
+  // Delay the answer until the fourth beat reaches its recording mark.
+  return Math.round(47 * clip((s.tick - opening) / 338))
+}
+function scenePair(c, images, s, w, h) {
+  const o = s.ops,
+    v = o.current
+  const f = boothPose(s)
+  c.save()
+  c.scale(w / 600, h / 282)
+  crop(c, images[49], 1110, 285, 620, 287, 0, 0, 600, 282)
+  box(c, 0, 0, 600, 282, '#081222a9', 0)
+  for (const i of [0, 1]) {
+    const frame = sheetFrame(58 + i, f, 0, 276, 332, 12, true)
+    drawPlate(c, images, frame, i ? 428 : 163, 445, 508)
+  }
+  let line = ''
+  if (o.phase === 3) line = s.found.whisper ? '青龙　我怕她肯。' : '青龙　没有。'
+  else if (v && v.turn < 4 && v.ready != null && v.analysis.legal) {
+    line =
+      v.turn > 1 && !v.analysis.quiet
+        ? '〔脚步声掩盖了余音〕'
+        : (v.turn % 2 ? '青龙　' : '乔安　') + subtitle(o, v)
+  }
+  if (line) chip(c, 300, 246, line, snow, 24)
+  c.restore()
 }
 export function monitor(c, images, s, w, h) {
   const o = s.ops
+  if (o.phase === 3 || (o.phase === 2 && o.current)) return scenePair(c, images, s, w, h)
   const v = o.current
   const focus = Math.min(o.phase, 2)
   const a = s.team[focus]

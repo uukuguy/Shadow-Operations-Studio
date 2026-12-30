@@ -432,7 +432,7 @@ export const ferry = {
   stages: phaseNames,
   desc: '送三个人和三张票过河。让镜头拍到一位从未登船的乘客。',
   intro:
-    '三份证词要分别送到北岸。照片社的沃德在码头等着，把谁下了船当作谁签了字。请他拍一趟只有票、没有人的船。',
+    '三份证词要分别送到北岸。图片社的沃德在码头等着，把谁下了船当作谁签了字。请他拍一趟只有票、没有人的船。',
   leadIn(s) {
     const p = s.ops.context?.aperture
     const lead = p

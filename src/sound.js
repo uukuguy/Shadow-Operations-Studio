@@ -165,6 +165,12 @@ export class Sound {
     if (this.options.sound && !document.hidden)
       this.foley.play(this.context, s, view, id, this.options.effect)
   }
+  clap(taps) {
+    if (!this.options.sound || document.hidden) return
+    this.start()
+    if (this.context)
+      this.foley.emit(this.context, 'clap', 0.41 * this.options.effect, -0.19, taps ? 1.09 : 0.96)
+  }
   cue(type = 'tap') {
     let ctx = this.context
     if (!ctx || !this.options.sound) return

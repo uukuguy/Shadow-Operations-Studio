@@ -9,11 +9,11 @@ import { decisions } from './press.js'
 import { endText } from './campaign.js'
 
 const photos = [
-  ['便利店外', '22:40', '伞下递来的房卡背面，记着一行被雨水浸开的时间。'],
+  ['便利店外', '22:40', '许晴把房卡递给白狐。伞柄上绕着一截蓝线，一头长，一头短。'],
   ['屋顶花园', '23:18', '录音里的水声始终没停过。消失的，只有发言中的一句话。'],
-  ['夜行列车', '00:15', '教授把信封放在桌子中央。只等座位卡和行李签上的标记对上。'],
+  ['夜行列车', '00:15', '教授把信封放在桌上。车票翻了个面，露出两道红铅笔印。'],
   ['山麓晨光', '05:50', '两份签章合在一起。车窗外，海港市已经隐入晨雾。'],
-  ['海洋学家', '06:20', '镜头外的沈澜说，她还记得放下第一枚浮标时，海面上一点风都没有。'],
+  ['海洋学家', '06:20', '沈澜请摄影师把镜头压低一点。那条小渔船上，还有两个没同意上镜的人。'],
   ['平潮取景', '06:28', '转桥上的相机与岸边的潮尺对上了，镜头里的灯塔回到了原来的位置。'],
   ['完整画幅', '06:31', '船艉留下的白色尾迹一直延伸到黄色浮标。海岸在船尾的那一侧。'],
   ['海风来信', '06:40', '船上的照片已由双方分别存档。两份说明里，船终于向着同一方向航行。'],
@@ -225,6 +225,8 @@ export function readArchive(completed, active = 0) {
   html += `<div class="report"><small>${selected.route}　/　${selected.time}　/　${selected.rank}　${selected.score} 分${selected.rides != null ? ' · 登桥 ' + selected.rides + ' 次' : selected.parallel ? ' · 同秒双签' : ''}${selected.medal ? ' · ' + selected.medal : ''}</small><p>${selected.story}</p></div>`
   if (selected.recording)
     html += `<button class="archiveReplay" data-cmd="archiveReplay">${icon('play', 16)} 回看物证</button>`
+  if (selected.recording?.mode === 'hearing')
+    html += `<button class="archiveReplay" data-cmd="archiveEnding">${icon('layers', 16)} 尾声 · 天亮以后</button>`
   if (selected.decisions) html += decisions(selected.decisions)
   html += routeTable(selected.group.replace('X', ''), completed[selected.group], selected.key)
   html += `<div class="entries">${Object.entries(selected.evidence)

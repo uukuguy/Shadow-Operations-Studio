@@ -269,7 +269,7 @@ function reading(c, images, s, opts) {
       c,
       793,
       727,
-      s.found.glue ? '照片社送检　·　伞柄有接缝' : '这一帧的前后景一致',
+      s.found.glue ? '图片社送检　·　伞柄有接缝' : '这一帧的前后景一致',
       s.found.glue ? mint : amber,
       24,
       true,

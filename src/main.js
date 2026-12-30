@@ -2601,9 +2601,9 @@ async function start() {
   base = setupBase({
     store,
     playDial: () => drills.show(),
-    playEvidence: (clip) =>
+    playEvidence: (clip, ending) =>
       clip.ops
-        ? library.prepare(clip.mode, () => field.archive(clip))
+        ? library.prepare(clip.mode, () => field.archive(clip, ending))
         : library.prepare('summit', () =>
             identifyPanel(clip, library.images, dialog, null, null, closeDialog),
           ),

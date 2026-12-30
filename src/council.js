@@ -78,8 +78,16 @@ function paper(c, images, s, i, large = false) {
   rule(c, -183, -196, 366, ink)
   words(c, 0, -146, orders[i][0], ink, 50, 'center', 900)
   c.save()
-  c.filter = 'grayscale(68%) sepia(34%) contrast(91%)'
+  c.beginPath()
+  c.rect(-181, -94, 362, 173)
+  c.clip()
+  c.filter = 'grayscale(78%) sepia(36%) contrast(99%)'
   crop(c, images[[51, 41, 49][i]], 813, [395, 446, 369][i], 1530, 732, -181, -94, 362, 173)
+  // The desk editor has cropped the same three witnesses to the object
+  // in each hand. The hearing restores the space and the missing words.
+  const role = ['shen', 'lin', 'xu'][i]
+  const sitter = { id: i, role, face: [0.79, 1.57, 2.36][i], behavior: 'hold' }
+  drawPlate(c, images, pressFrame(sitter, 24), [-53, 21, 57][i], 162, 306)
   c.restore()
   rule(c, -181, -94, 362, '#3d2a1b91', 3)
   rule(c, -181, 76, 362, '#3d2a1b91', 3)

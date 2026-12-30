@@ -123,10 +123,10 @@ export function menuRow(key, label, values, extra = {}) {
   }
 }
 export function selectOrder(s, m, key, value) {
+  if (s.ops.live || s.end) return false
   const menu = m.board(s)
   const row = [...menu.rows, ...(menu.mapRows || [])].find((x) => x.key === key)
-  if (!row || row.locked || s.end || !row.items.some((x) => x.value === value && !x.disabled))
-    return false
+  if (!row || row.locked || !row.items.some((x) => x.value === value && !x.disabled)) return false
   s.ops.plan[key] = value
   m.adjust?.(s, key, value)
   return true
@@ -183,5 +183,6 @@ export function fieldTape(s) {
     ops: structuredClone(s.ops),
     found: { ...s.found },
     end: s.end,
+    exit: s.exit,
   }
 }

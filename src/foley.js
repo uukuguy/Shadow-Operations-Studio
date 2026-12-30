@@ -31,6 +31,13 @@ const samples = {
     [0.058, 0.05, 0.85, 0.35, 0, 0.03],
     [0.139, 0.037, 0.46, 0.67, 0, 0.02],
   ],
+  clap: [
+    [0, 0.012, 1, 0.83, 0, 0.0004],
+    [0.001, 0.019, 0.74, 0.37, 710, 0.0006],
+    [0.006, 0.021, 0.51, 0.18, 317, 0.0019],
+    [0.074, 0.043, 0.146, 0.22, 0, 0.0035],
+    [0.183, 0.054, 0.072, 0.21],
+  ],
   stamp: [
     [0, 0.024, 1, 0.15, 115],
     [0.001, 0.016, 0.82, 0.46, 245],
@@ -108,7 +115,7 @@ export class Foley {
   }
   emit(ctx, name, volume, pan, pitch = 1) {
     const now = ctx.currentTime
-    if (now < (this.limits.get(name) || 0)) return
+    if (name !== 'clap' && now < (this.limits.get(name) || 0)) return
     this.limits.set(name, now + 0.083)
     if (!this.bank.has(name)) {
       const data = makeFoley(name, ctx.sampleRate)

@@ -1,12 +1,13 @@
 {
   "name": "shadow-operations-studio",
-  "version": "8.1.0",
+  "version": "9.0.0",
   "type": "module",
   "private": true,
   "scripts": {
     "dev": "node server.mjs",
     "test": "node --test tests/*.test.js",
     "build": "node build.mjs",
+    "test:season": "node tests/season.mjs",
     "test:finale": "node tests/finale.mjs && node tests/finale.mjs --touch --hard",
     "test:night": "node tests/night.mjs && node tests/night.mjs --touch --hard",
     "test:field": "node tests/field.mjs && node tests/field.mjs --touch --hard",

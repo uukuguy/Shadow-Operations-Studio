@@ -1,3 +1,12 @@
+import {
+  personal,
+  extraFiles,
+  chapterNote,
+  seasonTally,
+  reached,
+  jumps,
+  continueExpert,
+} from './season.js'
 import { photoPage, readArchive, reports, progress } from './archive.js'
 import { episodes, files } from './episodes.js'
 import { icon } from './icons.js'
@@ -48,9 +57,19 @@ const missions = [
 ]
 export const avatar = (id) =>
   '<div class="avatar ' +
-  (id === 6 ? 'ocean' : id > 2 ? 'guest' : '') +
+  (id > 10
+    ? 'byline'
+    : id >= 8
+      ? 'column'
+      : id === 7
+        ? 'folder'
+        : id === 6
+          ? 'ocean'
+          : id > 2
+            ? 'guest'
+            : '') +
   '" style="--pos:' +
-  (id % 3) * 50 +
+  (id > 10 ? (id - 11) * 100 : (id >= 8 ? id - 8 : id % 3) * 50) +
   '%"></div>'
 const cast = [
   ['青龙', '指挥官', '每天出发前会把全队的腕表校准到同一秒。在地铁广场，他能从报站声判断录音的时刻。'],
@@ -68,6 +87,7 @@ const cast = [
     '海洋学家',
     '中美联合海洋观测项目的中方首席科学家。她在科考船上守了一夜，知道露出水面的第一枚浮标有多重要。',
   ],
+  ...extraFiles,
 ]
 export function setupBase({
   store,
@@ -87,15 +107,26 @@ export function setupBase({
   const sub = (name, en, body) =>
     `<div class="catalog"><button class="return" data-cmd="home">‹ <span>返回主菜单</span></button><div class="baseCaption"><i class="stripes"></i> ${en}</div><h2>${name}</h2>${body}</div>`
   function render() {
-    const saved = store.read('resume') || store.read('auto') || store.read('manual')
+    const running = store.read('resume') || store.read('auto')
+    const saved = running || store.read('manual')
     const completed = store.read('records') || {}
-    root.querySelector('.baseFoot span').textContent = store.temporary ? '临时存档 · 仅本页' : 'V 8.1.0'
+    const score = seasonTally(completed)
+    root.querySelector('.baseFoot span').textContent = store.temporary ? '临时存档 · 仅本页' : 'V 9.0.0'
     root.dataset.page = page
     $('musicbtn').innerHTML = icon(prefs.sound ? 'audio' : 'muted')
     let html = ''
     if (page === 'home') {
-      let links = [
-        ['campaign', '开始战役', 'play'],
+      const next =
+        !running && score.closed && score.next && score.next !== 'city'
+          ? missions.find(([k]) => k === score.next)
+          : null
+      const expert = next && continueExpert(completed)
+      const links = [
+        [
+          next ? next[0] : 'campaign',
+          next ? (expert ? '继续专家' : '接着玩') : reached(completed, 'city') ? '重玩战役' : '开始战役',
+          'play',
+        ],
         ['choose', '任务选择', 'layers'],
         ['dial', '潮汐棋局', 'compass'],
         ['agents', '特工档案', 'team'],
@@ -103,26 +134,28 @@ export function setupBase({
         ['challenge', '挑战模式', 'focus'],
         ['prefs', '游戏设置', 'settings'],
       ]
-      if (saved) links.unshift(['resume', '继续行动', 'play'])
-      html = `<div class="baseNav">${intro}<nav aria-label="主菜单">${links.map(([k, title, g], i) => `<button data-cmd="${k}" id="home-${k}" class="${i ? '' : 'lead'}">${icon(g, 19)}<b>${title}</b>${k === 'choose' ? '<small class="newFile">11 灯灭以后</small>' : k === 'resume' ? '<small>' + missionName(saved.s) + '</small>' : ''}<span>›</span></button>`).join('')}</nav></div>`
+      if (running) links.unshift(['resume', '继续行动', 'play'])
+      else if (saved) links.splice(1, 0, ['resume', '手动存档', 'play'])
+      html = `<div class="baseNav">${intro}<div class="seasonName">第一季　/　回声之前</div><nav aria-label="主菜单">${links.map(([k, title, g], i) => `<button data-cmd="${k}" id="home-${k}" class="${i ? '' : 'lead'}">${icon(g, 19)}<b>${title}</b>${k === next?.[0] ? '<small>' + next[1] + '　' + next[2] + '</small>' : k === 'choose' ? '<small class="newFile">' + (score.closed ? score.closed + ' / 12' : '全 12 关') + '</small>' : k === 'resume' ? '<small>' + missionName(saved.s) + '</small>' : ''}<span>›</span></button>`).join('')}</nav></div>`
     } else if (page === 'choose' || page === 'challenge') {
       const hard = page === 'challenge'
       html = sub(
         hard ? '挑战模式' : '任务选择',
         hard ? 'EXPERT MODE' : 'MISSION SELECT',
-        `<div class="missionTiles">${missions.map(([key, no, title, loc, desc]) => `<button data-cmd="${key}" id="start-${key}" class="tile ${key}"><div class="art"><span>MISSION　${no}</span></div><div class="copy"><small>${loc}</small><h3>${title}</h3><p>${desc}</p><div><b>${hard ? '挑战专家' : '进入行动'}　→</b><small>${completed[key + (hard ? 'X' : '')]?.best ? '路线 ' + progress(key, completed[key + (hard ? 'X' : '')]) + '　最佳 ' + completed[key + (hard ? 'X' : '')].best : '未完成'}</small></div></div></button>`).join('')}</div><div class="legacy">${hard ? '巡逻更快，暴露更容易。列车限时 3 分 30 秒，海事馆限时 2 分 35 秒，转桥调度次数减半。第四关 66 秒，送稿人看得更远、记得更久。第五关要凭动作推断去向，第六关独立判断双色印纹。天桥的相机扫得更广，夜渡限移一站，剧院增加第五拍，橘园里只要路过相邻的目击者就会引起怀疑。' : '<button data-cmd="classic" id="start-classic">首版回顾　/　霓虹之下 · 短流程　↗</button>'}</div>`,
+        `${jumps(completed, hard)}<div class="missionTiles">${missions.map(([key, no, title, loc, desc], i) => `${i % 3 === 0 ? chapterNote(i / 3) : ''}<button data-cmd="${key}" id="start-${key}" class="tile ${key}"><div class="art"><span>MISSION　${no}</span></div><div class="copy"><small>${loc}</small><h3>${title}</h3><p>${desc}</p><div><b>${hard ? '挑战专家' : '进入行动'}　→</b><small>${completed[key + (hard ? 'X' : '')]?.best ? '路线 ' + progress(key, completed[key + (hard ? 'X' : '')]) + '　最佳 ' + completed[key + (hard ? 'X' : '')].best : '未完成'}</small></div></div></button>`).join('')}</div><div class="legacy">${hard ? '巡逻更快，暴露更容易。列车限时 3 分 30 秒，海事馆限时 2 分 35 秒，转桥调度次数减半。第四关 66 秒，送稿人看得更远、记得更久。第五关要凭动作推断去向，第六关独立判断双色印纹。天桥的相机扫得更广，夜渡限移一站，剧院增加第五拍，橘园里只要路过相邻的目击者就会引起怀疑。海上的拖船要歇一潮，听证厅里上一轮的质疑仍然有效。' : '<button data-cmd="classic" id="start-classic">首版回顾　/　霓虹之下 · 短流程　↗</button>'}</div>`,
       )
     } else if (page === 'agents') {
       const bios = cast.slice(0, 3)
       if (completed.city || completed.cityX) bios.push(...cast.slice(3, 5))
       if (completed.rail || completed.railX) bios.push(cast[5])
       if (completed.tide || completed.tideX) bios.push(cast[6])
+      for (const a of extraFiles) if (a[3].some((k) => reached(completed, k))) bios.push(a)
       const person = bios[active] || bios[0],
         index = cast.indexOf(person)
       html = sub(
         '特工档案',
         'PERSONNEL FILES',
-        `<div class="file"><div class="fileNav">${bios.map((a, i) => '<button class="' + (active === i ? 'on' : '') + '" data-cmd="bio' + i + '">' + avatar(cast.indexOf(a)) + '<b>' + a[0] + '</b></button>').join('')}</div><section>${avatar(index)}<small>档案 0${index + 1}　/　${person[1]}</small><h3>${person[0]}</h3><p>${person[2]}</p>${
+        `<div class="file"><div class="fileNav">${bios.map((a, i) => '<button class="' + (active === i ? 'on' : '') + '" data-cmd="bio' + i + '">' + avatar(cast.indexOf(a)) + '<b>' + a[0] + '</b></button>').join('')}</div><section>${avatar(index)}<small>档案 ${String(index + 1).padStart(2, '0')}　/　${person[1]}</small><h3>${person[0]}</h3><p>${person[2]}</p>${
           index < 3
             ? '<div class="badges">' +
               kitNames(index)
@@ -130,7 +163,7 @@ export function setupBase({
                 .join('') +
               '</div>'
             : ''
-        }</section></div><p>完成任务可解锁联络人档案　·　${bios.length} / 7</p>`,
+        }${personal(index, completed)}</section></div><p>完成任务可解锁联络人档案　·　${bios.length} / ${cast.length}</p>`,
       )
     } else if (page === 'archive') {
       html = sub('情报档案', 'EVIDENCE ROOM', readArchive(completed, active))
@@ -141,7 +174,7 @@ export function setupBase({
         '游戏设置',
         'PREFERENCES',
         `<div class="basePrefs"><label>配乐<input type="range" min="0" max="1" step=".01" data-pref="music" value="${prefs.music}"></label><label>环境与音效<input type="range" min="0" max="1" step=".01" data-pref="effect" value="${prefs.effect}"></label>${[
-          ['autoPause', '关键时刻自动暂停'],
+          ['autoPause', '前四关关键时刻自动暂停'],
           ['cones', '显示观察视野'],
           ['rain', '雨滴、波光与海鸥'],
         ]
@@ -165,6 +198,13 @@ export function setupBase({
       )
     $('pages').innerHTML = html
     $('pages').scrollTop = 0
+    const selected = root.querySelector('.fileNav .on')
+    if (selected)
+      selected.parentNode.scrollLeft =
+        selected.offsetLeft -
+        selected.parentNode.offsetLeft -
+        selected.parentNode.clientWidth / 2 +
+        selected.clientWidth / 2
   }
   function show() {
     root.hidden = false
@@ -181,16 +221,26 @@ export function setupBase({
     const key = e.target.closest('[data-cmd]')?.dataset.cmd
     if (!key) return
     audio.cue()
-    if (key === 'archiveReplay') {
+    if (key.startsWith('moveTo')) {
+      const part = $('act-' + key.slice(6))
+      part.focus({ preventScroll: true })
+      part.scrollIntoView({ block: 'start' })
+      return
+    }
+    if (key === 'archiveReplay' || key === 'archiveEnding') {
       const logs = reports(store.read('records') || {})
       const clip = (logs[active] || logs[0])?.recording
-      if (clip) playEvidence(clip)
+      if (clip) playEvidence(clip, key === 'archiveEnding')
       return
     }
     if (key === 'dial') return playDial()
     if (key === 'resume') return resume()
     if (files[key] || ['summit', 'tide', 'rail', 'city', 'campaign', 'classic'].includes(key)) {
-      start(key === 'campaign' ? 'city' : key, page === 'challenge')
+      start(
+        key === 'campaign' ? 'city' : key,
+        page === 'challenge' ||
+          (page === 'home' && key !== 'campaign' && continueExpert(store.read('records') || {})),
+      )
       return
     }
     if (key === 'help') {

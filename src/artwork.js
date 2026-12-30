@@ -61,13 +61,15 @@ const paths = [
   'assets/chamber.webp',
   'assets/desk.webp',
   'assets/scientist0.webp',
+  'assets/booth0.webp',
+  'assets/booth1.webp',
 ]
 const cast = [8, 9, 10, 11, 12, 13, 14, 15, 19, 20, 21]
 const sheets = {
   hearing: [55, 56, 57, 51, 41, 49, 36, 37, 42, 43, 44, 48, 8, 9, 10, 19, 20, 21, 28],
   beacon: [51, 52, 53, 54, 10, 21, 28, 42, 43, 48],
   letters: [50, 36, 37, 38, 39, 43, 48],
-  rehearsal: [49, 43, 8, 10, 19, 21, 28],
+  rehearsal: [49, 43, 8, 10, 19, 21, 28, 58, 59],
   ferry: [46, 47, 42, 43, 48, 8, 19, 28],
   aperture: [41, 42, 43, 44, 45, 36, 37, 29],
   foundry: [40, ...cast, 28, 29],

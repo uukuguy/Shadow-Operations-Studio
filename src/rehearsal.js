@@ -277,7 +277,7 @@ function endLoop(s, v) {
     k + 1,
     k === 0
       ? '「只念撤回申请。名单，不能念。」还有一次很轻的落锁声。'
-      : '三号席通向同传间。林乔安把耳机放了下来。「这段，先听我问了什么。」',
+      : '三号席通向同传间。林乔安扶住耳机。「这段，先听我问了什么。」',
   )
 }
 function play(s, v) {
@@ -381,7 +381,7 @@ function board(s) {
         ),
       ],
       cue: '两份档案都会留下青龙那句「没有」。',
-      action: '交出声带',
+      action: '交出录音',
     }
   const k = ongoing(o),
     check = inspect(o),
@@ -497,7 +497,7 @@ export const rehearsal = {
   dock: true,
   draw: drawTheatre,
   close: monitor,
-  showClose: () => false,
+  showClose: (s) => s.ops.phase === 3,
   tap(s, pt, { choose, say }) {
     const o = s.ops
     if (o.live || o.phase === 3) return false

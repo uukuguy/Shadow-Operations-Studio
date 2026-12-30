@@ -1,3 +1,4 @@
+import { afterword } from './afterword.js'
 import { numberReport } from './lineage.js'
 import { episode } from './episodes.js'
 import { icon } from './icons.js'
@@ -570,6 +571,12 @@ export function fieldPlayer({ library, audio, prefs, store, leave, start, load, 
     sound()
     endCard()
   }
+  let reading = null
+  function leaf(tape, n = 0, taps = 0, archive = false) {
+    const entry = afterword(tape, n, taps, archive)
+    reading = { tape, n, taps, archive }
+    show('leaf', entry.title, entry.content, entry.tag, false)
+  }
   function endCard() {
     const { entry, r, old } = lastPanel
     const summary = entry.logs[0]
@@ -583,7 +590,7 @@ export function fieldPlayer({ library, audio, prefs, store, leave, start, load, 
    <p>用时 ${clock(s.tick)}　回溯 ${rewinds}　复核 ${s.errors}</p></section>
    </div>
    <p class="foHook">${m.epilogue}</p>
-   <div class="foActions">${action('home', '主菜单')}${action('again', '再玩一次')}${action('againHard', s.hard ? '标准' : '专家')}${action('review', '回看物证')}${action('next', m.next ? '下一关 · ' + m.next.name + ' →' : '潮汐棋局 →', 'primary')}</div>`,
+   <div class="foActions">${action('home', '主菜单')}${action('again', '再玩一次')}${action('againHard', s.hard ? '标准' : '专家')}${action('review', '回看物证')}${action('next', m.next ? '下一关 · ' + m.next.name + ' →' : m.key === 'hearing' ? '尾声 · 天亮以后 →' : '潮汐棋局 →', 'primary')}</div>`,
       'MISSION COMPLETE　/　' + fileName(s),
       false,
     )
@@ -807,6 +814,13 @@ export function fieldPlayer({ library, audio, prefs, store, leave, start, load, 
     })
   }
   function cmd(k) {
+    if (k === 'next' && m.key === 'hearing' && s?.end) return leaf(s)
+    if (k.startsWith('leaf-') && reading)
+      return leaf(reading.tape, Number(k.slice(5)), 0, reading.archive)
+    if (k === 'clap' && reading && reading.taps < 2) {
+      audio.clap(reading.taps)
+      return leaf(reading.tape, reading.n, reading.taps + 1, reading.archive)
+    }
     if (k === 'close' || k === 'deploy' || k === 'archive') return close()
     if (k === 'filmPlay') {
       replay.playing = !replay.playing
@@ -924,7 +938,7 @@ export function fieldPlayer({ library, audio, prefs, store, leave, start, load, 
     const el = e.target.closest('button')
     if (!el || el.disabled) return
     if (el.dataset.op) {
-      audio.cue()
+      if (el.dataset.op !== 'clap') audio.cue()
       return cmd(el.dataset.op)
     }
     if (el.dataset.seek != null) {
@@ -951,6 +965,7 @@ export function fieldPlayer({ library, audio, prefs, store, leave, start, load, 
   }
   dlg.oncancel = (e) => {
     e.preventDefault()
+    if (page === 'leaf') return cmd(reading.archive ? 'archive' : 'report')
     cmd(page === 'report' ? 'home' : replay?.back || 'close')
   }
   function keys(e) {
@@ -1064,8 +1079,9 @@ export function fieldPlayer({ library, audio, prefs, store, leave, start, load, 
         save()
       }
     },
-    archive(clip) {
+    archive(clip, ending = false) {
       m = episode(clip)
+      if (ending && m.key === 'hearing') return leaf(clip, 0, 0, true)
       rewindFilm(clip, 'archive')
     },
     get active() {

@@ -208,7 +208,7 @@ function press(s) {
   o.plan.link = k
   o.plan.seal = k
   const roster = byline(o)
-  log(s, '墨子', '刚才那一笔，是主编陈弦画的。', '她想把三份头条里的第一份送进听证记录。', 2)
+  log(s, '墨子', '刚才那一笔，是主编陈弦画的。', '她想把刚才那条头条送进听证记录。', 2)
   log(
     s,
     '听证记录',
@@ -625,5 +625,5 @@ export const hearing = {
       endings[answer(o)] + '\n联合观测继续。许晴把那条被剪短的录音交回林教授。「谢谢你等我把话说完。」'
     )
   },
-  epilogue: '便利店的店员找到了伞。那晚，伞柄上系着两根蓝线。',
+  epilogue: '凌晨五点二十四分。有人在一栋旧楼下举起了双手。',
 }

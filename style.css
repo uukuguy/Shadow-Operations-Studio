@@ -1218,7 +1218,7 @@ input[type='checkbox'] {
   justify-content: center;
   align-items: flex-start;
   flex-direction: column;
-  padding: 72px 0;
+  padding: 72px clamp(10px, 1.3vw, 27px) 72px 0;
 }
 .baseCaption {
   display: flex;
@@ -1298,6 +1298,7 @@ input[type='checkbox'] {
 }
 .baseNav button small {
   font-size: 12px;
+  white-space: nowrap;
 }
 #base .lead {
   background: var(--a);
@@ -1570,9 +1571,9 @@ input[type='checkbox'] {
       linear-gradient(90deg, #000911ed, transparent 95%), linear-gradient(0deg, #000812a8, transparent);
   }
   .baseNav button {
-    width: 220px;
-    gap: 12px;
-    padding-left: 1.3em;
+    width: min(100%, 265px);
+    gap: 11px;
+    padding: 0 1.15em;
   }
   .baseNav button b {
     letter-spacing: 0.12em;
@@ -1646,10 +1647,10 @@ input[type='checkbox'] {
 }
 @media (max-height: 610px) {
   .baseNav {
-    padding: 24px 0 40px;
+    padding-block: 24px 40px;
   }
   #base h1 {
-    font-size: 12vh;
+    font-size: min(18vw, 12vh);
   }
   .baseCaption {
     font-size: 10px;
@@ -8496,4 +8497,489 @@ dialog:has(#handbook) {
     padding: 8px;
     margin: 8px 0;
   }
+}
+
+#fieldDialog[data-page='leaf'] {
+  width: min(990px, 94vw);
+}
+#fieldDialog[data-page='leaf'] .foCaption {
+  color: #efcd94;
+}
+.afterLeaf {
+  display: grid;
+  grid-template-columns: 1.24fr 1fr;
+  gap: clamp(16px, 2.5vw, 30px);
+  align-items: center;
+}
+.leafArt {
+  position: relative;
+  overflow: hidden;
+  background-image: url(assets/after.webp);
+  background-size: 200% 200%;
+  background-position: left top;
+  aspect-ratio: 1.5;
+  border-radius: 3px;
+  box-shadow: inset 0 0 1px 2px #d3c39b62;
+}
+.leafArt.image4,
+.leafArt.image5,
+.leafArt.image6,
+.leafArt.image7 {
+  background-image: url(assets/sunup.webp);
+}
+.leafArt.image8,
+.leafArt.image9 {
+  background-image: url(assets/story.webp);
+}
+.leafArt.image1,
+.leafArt.image5 {
+  background-position: right top;
+}
+.leafArt.image2,
+.leafArt.image6,
+.leafArt.image9 {
+  background-position: left bottom;
+}
+.leafArt.image3,
+.leafArt.image7 {
+  background-position: right bottom;
+}
+.leafArt.dim:after {
+  content: '';
+  position: absolute;
+  left: 68.4%;
+  width: 31.7%;
+  top: 0;
+  height: 40%;
+  background: linear-gradient(155deg, #051018f0 0 64%, #0e1f28aa 82%);
+  clip-path: polygon(0 12%, 100% 0, 100% 74%, 0 99%);
+}
+.leafCopy b {
+  letter-spacing: 0.14em;
+}
+.foInner .leafCopy p,
+.lastLine {
+  font-family:
+    STSong,
+    Songti SC,
+    serif;
+  font-size: clamp(15px, 1.26vw, 21px);
+  line-height: 1.9;
+}
+.foInner .leafCopy p {
+  color: #fcf9eb;
+  margin: 14px 0;
+}
+.lastLine {
+  border-top: 1px solid var(--hair);
+  padding-top: 9px;
+  color: var(--gold);
+}
+.curtain {
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #f7d799;
+  font-size: 16px;
+  text-align: center;
+  margin-top: 20px;
+  line-height: 1.65;
+}
+.curtain small {
+  display: block;
+  color: #bdd1de;
+  letter-spacing: 0;
+  font-weight: normal;
+  margin-top: 8px;
+}
+.archiveReplay + .archiveReplay {
+  margin-inline-start: 10px;
+}
+@media (max-width: 720px) and (orientation: portrait) {
+  .afterLeaf {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .leafArt {
+    width: min(100%, 46dvh);
+    margin: auto;
+  }
+  .foInner .leafCopy p,
+  .lastLine {
+    line-height: 1.62;
+    font-size: 15px;
+  }
+  .foInner .leafCopy p {
+    margin: 7px 0;
+  }
+  .archiveReplay + .archiveReplay {
+    margin-inline-start: 5px;
+  }
+}
+@media (max-height: 550px) and (orientation: landscape) {
+  .afterLeaf {
+    grid-template-columns: 1fr 1.25fr;
+  }
+  .foInner .leafCopy p,
+  .lastLine {
+    font-size: 13px;
+    line-height: 1.48;
+  }
+  #fieldDialog[data-page='leaf'] h2 {
+    font-size: 20px;
+    margin-bottom: 6px;
+  }
+  #fieldDialog[data-page='leaf'] .foActions {
+    margin-top: 8px;
+  }
+}
+.avatar.byline,
+.foAvatar.byline {
+  background-image: url(assets/byline.webp);
+  background-size: 200% 100%;
+}
+.avatar.folder {
+  background: url(assets/visitors.webp) left top / 200% 200% no-repeat;
+}
+.seasonName {
+  color: #f4cf95;
+  font: 700 clamp(12px, 1.08vw, 17px) var(--mono);
+  letter-spacing: 0.19em;
+  margin-top: 16px;
+  align-self: center;
+  text-shadow: 0 2px 6px black;
+}
+.baseNav:has(.seasonName) nav {
+  margin-top: clamp(16px, 3.6vh, 48px);
+}
+.seasonStrip {
+  margin: 0 0 24px;
+}
+.seasonStrip > div,
+.seasonStrip nav,
+.actLine,
+.seasonStrip button {
+  display: flex;
+  align-items: center;
+}
+.seasonStrip > div {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 9px;
+  color: #eec993;
+  line-height: 1.5;
+}
+.seasonStrip > div span {
+  font-size: 14px;
+  color: #bed8e4;
+}
+.seasonStrip nav {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.8vw;
+  margin-top: 15px;
+}
+.seasonStrip button {
+  gap: 15px;
+  padding: 13px 16px;
+  font-size: 17px;
+  letter-spacing: 0.1em;
+  font-weight: 700;
+  border-radius: 4px;
+  background: #122b3df0;
+  border: 1px solid #345366;
+  justify-content: flex-start;
+}
+.seasonStrip button:hover,
+.seasonStrip button:focus-visible {
+  color: var(--a);
+  border-color: var(--a);
+}
+.seasonStrip strong {
+  color: var(--a);
+  font: 600 14px var(--mono);
+}
+.seasonStrip button span {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+.seasonStrip button i {
+  width: 7px;
+  height: 11px;
+  background: #486270;
+  transform: skew(-14deg);
+}
+.seasonStrip button i.lit {
+  background: var(--a);
+}
+.catalog:has(.missionTiles) {
+  width: min(1210px, 90vw);
+  padding-top: max(80px, 11vh);
+}
+.catalog:has(.missionTiles) .return {
+  top: 3vh;
+}
+.catalog:has(.missionTiles) h2 {
+  margin-bottom: 16px;
+}
+.missionTiles {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.actLine {
+  grid-column: 1/-1;
+  gap: 16px;
+  padding: 14px 0 0;
+  margin-top: 17px;
+  border-top: 1px solid #54798d77;
+  scroll-margin-top: 36px;
+}
+.actLine:first-child {
+  margin-top: 0;
+}
+.actLine span {
+  font: 700 17px var(--mono);
+  color: var(--a);
+}
+.actLine b {
+  font-size: 20px;
+  letter-spacing: 0.22em;
+}
+.actLine small {
+  color: #acc0ce;
+  letter-spacing: 0;
+  font:
+    500 14px/1.6 system-ui,
+    sans-serif;
+}
+.fileNav {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-content: start;
+  width: 41%;
+}
+.fileNav button {
+  font-size: 14px;
+  padding: 11px;
+  gap: 8px;
+}
+.file section {
+  min-width: 0;
+}
+.voiceNote {
+  padding-left: 14px;
+  border-left: 2px solid #69dcca8a;
+  margin-top: 16px;
+}
+.voiceNote b {
+  font: 600 13px var(--mono);
+  color: var(--a);
+}
+.catalog .voiceNote p {
+  margin: 5px 0;
+  color: #eaf6fa;
+}
+@media (max-width: 1000px) {
+  .seasonStrip button {
+    padding: 11px 10px;
+    gap: 8px;
+    font-size: 15px;
+  }
+  .fileNav {
+    width: 42%;
+  }
+  .fileNav button {
+    flex-direction: column;
+    font-size: 13px;
+    gap: 4px;
+    padding: 9px 6px;
+  }
+}
+@media (max-width: 760px) {
+  .missionTiles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .seasonStrip > div span {
+    font-size: 12px;
+  }
+  .seasonStrip button {
+    flex-direction: column;
+    gap: 4px;
+    padding: 7px 0;
+  }
+  .seasonStrip button strong {
+    font-size: 12px;
+  }
+  .seasonStrip button span {
+    margin: 3px auto 0;
+  }
+  .seasonStrip button i {
+    width: 14px;
+    height: 3px;
+  }
+  .seasonStrip {
+    margin-bottom: 15px;
+  }
+  .actLine {
+    column-gap: 12px;
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  .actLine small {
+    font-size: 12px;
+  }
+  .actLine b {
+    font-size: 17px;
+  }
+  .actLine span {
+    font-size: 14px;
+  }
+  .file {
+    flex-direction: column;
+  }
+  .fileNav {
+    width: 100%;
+    display: flex;
+    flex-direction: row;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #345366 transparent;
+  }
+  .fileNav button {
+    min-width: 73px;
+    padding: 7px 6px;
+    border-left: none;
+    border-bottom: 2px solid transparent;
+  }
+  .fileNav button.on {
+    border-color: var(--a);
+  }
+  .fileNav .avatar {
+    width: 48px;
+    height: 48px;
+  }
+  .file section {
+    padding: 19px;
+  }
+  .file section .avatar {
+    width: 108px;
+    float: right;
+    margin: 0 0 9px 14px;
+  }
+  .file section .badges,
+  .file section .voiceNote {
+    clear: both;
+  }
+  .file section h3 {
+    font-size: 24px;
+  }
+  .file section small {
+    font-size: 11px;
+    white-space: normal;
+    letter-spacing: 0;
+  }
+}
+@media (max-height: 630px) {
+  .seasonName {
+    margin-top: 7px;
+    font-size: 11px;
+  }
+  .baseNav:has(.seasonName) nav {
+    margin-top: 2vh;
+  }
+}
+
+.baseNav button:has(small) {
+  gap: min(1.1vw, 16px);
+}
+.baseNav button:has(small) span {
+  font-size: 17px;
+}
+@media (max-width: 760px) {
+  .baseNav button:has(small) {
+    gap: 9px;
+    padding-inline: 13px;
+  }
+  .baseNav button:has(small) b {
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+  }
+  .baseNav button:has(small) small {
+    font-size: 11px;
+  }
+  .baseNav {
+    padding-right: 14px;
+  }
+}
+@media (max-width: 370px) {
+  .baseCaption {
+    letter-spacing: 0.22em;
+  }
+}
+@media (max-height: 610px) and (orientation: landscape) {
+  .baseNav {
+    padding-block: 18px 36px;
+    width: min(535px, 88vw);
+  }
+  .baseNav .baseSub,
+  .baseNav h1,
+  .seasonName {
+    width: max(221px, 50%);
+  }
+  .seasonName {
+    text-align: center;
+    align-self: flex-start;
+  }
+  .baseNav nav {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 3px 10px;
+  }
+  #base .baseNav #home-resume,
+  #base .baseNav button {
+    height: 10.5vh;
+    min-height: 32px;
+    font-size: 14px;
+  }
+  #base .baseNav button:has(small) {
+    gap: 8px;
+    padding-inline: 11px;
+  }
+  #base .baseNav nav button b {
+    letter-spacing: 0.08em;
+  }
+  #base .baseNav nav button small {
+    font-size: 11px;
+  }
+  #base .baseNav nav button span {
+    font-size: 16px;
+  }
+  #base .baseNav nav button:not(.lead) {
+    background: #071a2aba;
+  }
+  #base .baseNav nav button:not(.lead):hover {
+    background: #173448;
+  }
+  #base h1 {
+    font-size: min(10.7vh, 54px);
+  }
+}
+@media (min-height: 611px) and (max-height: 745px) {
+  .baseNav {
+    padding-block: 64px 58px;
+  }
+  .baseNav:has(#home-resume) nav {
+    margin-top: 15px;
+  }
+  .baseNav:has(#home-resume) button {
+    height: 5vh;
+  }
+}
+
+.seasonStrip .albumNote {
+  display: block;
+  margin-top: 12px;
+  font:
+    500 14px/1.6 system-ui,
+    sans-serif;
+  color: #ffcf8b;
 }
